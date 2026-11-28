@@ -1,0 +1,48 @@
+/* RF-09: Reporte de avance */
+
+.badge-estado {
+    color: #FFFFFF;
+    font-weight: 500;
+}
+
+.badge-estado-borrador { background-color: #5F6B7A; }
+.badge-estado-enviado { background-color: var(--color-info, #0277BD); }
+.badge-estado-con-observaciones { background-color: var(--color-advertencia, #B45309); }
+.badge-estado-aprobado { background-color: var(--color-exito, #2E7D32); }
+.badge-estado-rechazado { background-color: var(--color-error, #C62828); }
+
+/* Barra de progreso con el color institucional */
+.progress {
+    height: 1.5rem;
+}
+
+.progress-bar {
+    background-color: var(--color-primario, #1B4F8F);
+}
+
+/* Cifras destacadas de las tarjetas de resumen */
+.cifra-resumen {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+/* Las tablas anchas se desplazan sin romper la página en celular */
+.tabla-scroll {
+    overflow-x: auto;
+}
+
+/* Al imprimir o guardar como PDF solo queda el resultado del reporte */
+@media print {
+    .no-imprimir {
+        display: none !important;
+    }
+
+    .card {
+        border: none;
+    }
+
+    body {
+        background-color: #FFFFFF;
+    }
+}

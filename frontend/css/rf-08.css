@@ -1,0 +1,30 @@
+/* RF-08: Registro de inconsistencias */
+.badge-estado {
+    color: #FFFFFF;
+    font-weight: 500;
+}
+
+.badge-estado-borrador { background-color: #5F6B7A; }
+.badge-estado-enviado { background-color: var(--color-info, #0277BD); }
+.badge-estado-con-observaciones { background-color: var(--color-advertencia, #B45309); }
+.badge-estado-aprobado { background-color: var(--color-exito, #2E7D32); }
+.badge-estado-rechazado { background-color: var(--color-error, #C62828); }
+
+/* Las tablas anchas se desplazan sin romper la página en celular */
+.tabla-scroll {
+    overflow-x: auto;
+}
+
+textarea.form-control {
+    resize: vertical;
+}
+
+/* La descripción es larga: se le da ancho mínimo para que no quede aplastada */
+.inc-descripcion {
+    min-width: 12rem;
+}
+
+/* El botón de cada fila no se parte en dos líneas */
+.inc-corregir {
+    white-space: nowrap;
+}
