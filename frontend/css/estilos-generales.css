@@ -3,7 +3,7 @@
 
 :root {
     /* Colores para las partes de las paginas*/
-    --color-primario: #1A73E8;
+    --color-primario: #1B4F8F;
     --color-secundario: #00796B;
     --color-fondo: #F5F7FA;
     --superficie: #FFFFFF;
@@ -65,4 +65,21 @@ label {
 .logo-mep {
     height: 60px;
     width: auto;
+}
+
+body {
+    background-color: var(--color-fondo);
+    color: var(--color-texto);
+}
+
+/* Botones principales con el azul institucional de la EDS */
+.btn-primary {
+    --bs-btn-bg: var(--color-primario);
+    --bs-btn-border-color: var(--color-primario);
+    --bs-btn-hover-bg: #153E70;
+    --bs-btn-hover-border-color: #153E70;
+    --bs-btn-active-bg: #153E70;
+    --bs-btn-active-border-color: #153E70;
+    --bs-btn-disabled-bg: var(--color-primario);
+    --bs-btn-disabled-border-color: var(--color-primario);
 }
