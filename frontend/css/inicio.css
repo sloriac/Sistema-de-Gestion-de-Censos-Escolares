@@ -1,0 +1,17 @@
+body {
+    background-color: var(--color-fondo);
+    color: var(--color-texto);
+}
+
+/* Barra superior: fondo azul institucional y texto blanco (EDS) */
+.encabezado {
+    background-color: #1B4F8F;
+    color: #FFFFFF;
+}
+
+.card .btn-primary {
+    --bs-btn-bg: #1B4F8F;
+    --bs-btn-border-color: #1B4F8F;
+    --bs-btn-hover-bg: #153E70;
+    --bs-btn-hover-border-color: #153E70;
+}
