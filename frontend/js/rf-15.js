@@ -1,6 +1,7 @@
 // RF-15: el Supervisor consulta el avance de los censos de los centros de su zona.
 
 const NOMBRES_ESTADO = {
+    sin_iniciar: 'Sin iniciar',
     borrador: 'Borrador',
     enviado: 'Enviado',
     con_observaciones: 'Con observaciones',
@@ -8,62 +9,42 @@ const NOMBRES_ESTADO = {
     rechazado: 'Rechazado'
 };
 
+const NOMBRES_GRUPO = {
+    completado: 'Completado',
+    en_proceso: 'En proceso',
+    pendiente: 'Pendiente'
+};
+
 const VISTAS = ['inicio', 'centros'];
 
-//  Datos simulados 
+let avanceZona = [];       // avance de todos los centros (resumen de la zona)
+let avanceTabla = [];      // avance que muestra la tabla (toda la zona o un centro)
+let datosCargados = false;
+let ultimaConsulta = 0;    // para ignorar respuestas viejas del filtro por centro
 
-const ZONA = 'Limón';
+//  Elementos de la página
 
-function crearCenso(numero, nombre, estado, ultimaModificacion) {
-    return {
-        id: 'ce-' + numero,
-        nombre,
-        codigo: 'CE-' + String(numero).padStart(3, '0'),
-        estado,
-        ultimaModificacion
-    };
-}
-
-// Centros de la zona del Supervisor
-const centrosZona = [
-    crearCenso(1, 'CTP Guápiles', 'enviado', '2026-11-24T09:30:00'),
-    crearCenso(2, 'Liceo de Siquirres', 'aprobado', '2026-11-20T15:10:00'),
-    crearCenso(3, 'Escuela Central de Limón', 'borrador', '2026-11-18T08:45:00'),
-    crearCenso(4, 'Liceo de Guácimo', 'con_observaciones', '2026-11-22T13:20:00'),
-    crearCenso(5, 'Colegio Técnico de Talamanca', 'aprobado', '2026-11-19T10:05:00'),
-    crearCenso(6, 'Escuela Cieneguita', 'enviado', '2026-11-25T11:40:00'),
-    crearCenso(7, 'Liceo de Cariari', 'rechazado', '2026-11-21T16:30:00'),
-    crearCenso(8, 'Escuela Matina', 'borrador', '2026-11-17T09:00:00'),
-    crearCenso(9, 'Escuela Valle La Estrella', 'aprobado', '2026-11-18T12:15:00'),
-    crearCenso(10, 'Liceo de Bribrí', 'enviado', '2026-11-25T08:20:00'),
-    crearCenso(11, 'Colegio Nuestra Señora de Limón', 'aprobado', '2026-11-19T09:50:00'),
-    crearCenso(12, 'CTP de Pococí', 'enviado', '2026-11-24T14:25:00'),
-    crearCenso(13, 'Escuela Bataan', 'borrador', '2026-11-16T10:30:00')
-];
-
-// Un centro de OTRA zona (sirve para ver el 403 en el botón de demostración)
-const CENTRO_OTRA_ZONA = 'ce-14';
-
-//  Elementos de la página 
-
+const selectPeriodo = document.getElementById('filtro-periodo');
 const selectCentro = document.getElementById('filtro-centro');
 const selectEstado = document.getElementById('filtro-estado');
 const tbodyCentros = document.getElementById('tbody-centros');
 const avisoAcceso = document.getElementById('aviso-acceso');
+const avisoCarga = document.getElementById('aviso-carga');
+const grupoPeriodo = document.getElementById('grupo-periodo');
 
-//  Cálculos 
+//  Cálculos
 
-// Agrupa los 5 estados de la base de datos en las 3 categorías de los prototipos.
+// Agrupa los estados en las 3 categorías de la ERS (igual que RF-07, RF-09 y RF-16)
 function agruparEstado(estado) {
     if (estado === 'aprobado') {return 'completado';}
     if (estado === 'enviado' || estado === 'con_observaciones') {return 'en_proceso';}
-    return 'pendiente'; // borrador y rechazado
+    return 'pendiente'; // borrador, rechazado y sin_iniciar
 }
 
-function calcularResumen(censos) {
-    const resumen = { total: censos.length, completado: 0, en_proceso: 0, pendiente: 0, porcentaje: 0 };
-    censos.forEach((censo) => {
-        resumen[agruparEstado(censo.estado)] += 1;
+function calcularResumen(filas) {
+    const resumen = { total: filas.length, completado: 0, en_proceso: 0, pendiente: 0, porcentaje: 0 };
+    filas.forEach((fila) => {
+        resumen[agruparEstado(fila.estado)] += 1;
     });
     if (resumen.total > 0) {
         resumen.porcentaje = Math.round((resumen.completado / resumen.total) * 100);
@@ -71,16 +52,17 @@ function calcularResumen(censos) {
     return resumen;
 }
 
-function filtrarPorGrupo(censos, estado) {
-    if (estado === 'todos') {return censos;}
-    return censos.filter((c) => agruparEstado(c.estado) === estado);
+function filtrarPorGrupo(filas, grupo) {
+    if (grupo === 'todos') {return filas;}
+    return filas.filter((fila) => agruparEstado(fila.estado) === grupo);
 }
 
-//  Utilidades de presentación 
-
-function formatearFecha(iso) {
-    return new Date(iso).toLocaleDateString('es-CR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+// Filtrar por período evita mezclar o contar dos veces un centro
+function delPeriodo(filas) {
+    return filas.filter((fila) => fila.periodo === selectPeriodo.value);
 }
+
+//  Utilidades de presentación
 
 function crearBadgeEstado(estado) {
     const badge = document.createElement('span');
@@ -89,27 +71,18 @@ function crearBadgeEstado(estado) {
     return badge;
 }
 
-function crearOpcion(valor, texto) {
-    const opcion = document.createElement('option');
-    opcion.value = valor;
-    opcion.textContent = texto;
-    return opcion;
-}
-
 function actualizarBarraProgreso(contenedor, barra, porcentaje) {
     barra.style.width = porcentaje + '%';
     barra.textContent = porcentaje + '%';
     contenedor.setAttribute('aria-valuenow', String(porcentaje));
 }
 
-function mostrarToast(texto) {
-    document.getElementById('toast-texto').textContent = texto;
-    const toast = document.getElementById('toast-mensaje');
-    toast.classList.add('text-bg-success');
-    bootstrap.Toast.getOrCreateInstance(toast).show();
+function mostrarError(texto) {
+    avisoAcceso.textContent = texto;
+    avisoAcceso.hidden = false;
 }
 
-// Navegación entre vistas 
+// Navegación entre vistas
 
 function mostrarVistaActual() {
     // "rf-15.html#/centros" -> "centros"
@@ -117,7 +90,7 @@ function mostrarVistaActual() {
     const vista = VISTAS.includes(pedida) ? pedida : 'inicio';
 
     VISTAS.forEach((nombre) => {
-        document.getElementById('vista-' + nombre).hidden = nombre !== vista;
+        document.getElementById('vista-' + nombre).hidden = !(datosCargados && nombre === vista);
     });
 
     document.querySelectorAll('.menu-lateral [data-vista]').forEach((enlace) => {
@@ -128,12 +101,11 @@ function mostrarVistaActual() {
     });
 }
 
-// Vista Inicio: resumen de toda la zona 
+// Vista Inicio: resumen de toda la zona
 
 function dibujarResumenZona() {
-    const resumen = calcularResumen(centrosZona);
+    const resumen = calcularResumen(delPeriodo(avanceZona));
 
-    document.getElementById('zona-nombre').textContent = ZONA;
     document.getElementById('resumen-total').textContent = resumen.total;
     document.getElementById('resumen-completado').textContent = resumen.completado;
     document.getElementById('resumen-en-proceso').textContent = resumen.en_proceso;
@@ -141,73 +113,109 @@ function dibujarResumenZona() {
     actualizarBarraProgreso(document.getElementById('progreso-zona'), document.getElementById('barra-zona'), resumen.porcentaje);
 }
 
-//  Vista Centros: tabla con filtros 
+//  Vista Centros: tabla con filtros
 
 // El selector se llena solo con los centros de la zona del Supervisor
-function cargarFiltroCentros() {
-    centrosZona.forEach((censo) => {
-        selectCentro.appendChild(crearOpcion(censo.id, `${censo.nombre} (${censo.codigo})`));
+function cargarFiltroCentros(centros) {
+    centros.forEach((centro) => {
+        selectCentro.appendChild(new Option(`${centro.nombre} (${centro.codigo})`, centro._id));
     });
 }
 
-function dibujarTablaCentros(centros) {
-    tbodyCentros.replaceChildren();
-    document.getElementById('sin-resultados').hidden = centros.length > 0;
-    document.getElementById('contador-resultados').textContent = `Mostrando ${centros.length} centro(s).`;
+// Los períodos vienen del más reciente al más antiguo
+function cargarFiltroPeriodos() {
+    const periodos = [...new Set(avanceZona.map((fila) => fila.periodo))];
+    selectPeriodo.replaceChildren(...periodos.map((periodo) => new Option(periodo, periodo)));
+}
 
-    centros.forEach((censo) => {
+function dibujarTablaCentros() {
+    const filas = filtrarPorGrupo(delPeriodo(avanceTabla), selectEstado.value);
+
+    tbodyCentros.replaceChildren();
+    document.getElementById('sin-resultados').hidden = filas.length > 0;
+    document.getElementById('contador-resultados').textContent = `Mostrando ${filas.length} centro(s).`;
+
+    filas.forEach((fila) => {
         const copia = document.getElementById('plantilla-centro-zona').content.cloneNode(true);
-        copia.querySelector('.centro-nombre').textContent = censo.nombre;
-        copia.querySelector('.centro-codigo').textContent = censo.codigo;
-        copia.querySelector('.centro-estado').appendChild(crearBadgeEstado(censo.estado));
-        copia.querySelector('.centro-fecha').textContent = formatearFecha(censo.ultimaModificacion);
+        copia.querySelector('.centro-nombre').textContent = fila.centro;
+        copia.querySelector('.centro-codigo').textContent = fila.codigo;
+        copia.querySelector('.centro-categoria').textContent = NOMBRES_GRUPO[agruparEstado(fila.estado)];
+        copia.querySelector('.centro-estado').appendChild(crearBadgeEstado(fila.estado));
         tbodyCentros.appendChild(copia);
     });
 }
 
-function cargarTablaCentros(centroId, estado) {
+// Filtro por centro: lo resuelve el backend, que responde 403 si no es de la zona
+async function consultarCentro() {
+    const consulta = ++ultimaConsulta;
+    const centroId = selectCentro.value;
     avisoAcceso.hidden = true;
 
-    let censos = centrosZona;
-    if (centroId !== 'todos') {
-        censos = centrosZona.filter((c) => c.id === centroId);
+    // Mientras llega la respuesta no se dejan datos del filtro anterior
+    avanceTabla = [];
+    dibujarTablaCentros();
 
-        // 403: el centro no pertenece a la zona del Supervisor
-        if (censos.length === 0) {
-            dibujarTablaCentros([]);
-            avisoAcceso.textContent = 'Acceso no permitido (403). El centro educativo solicitado no pertenece a su zona.';
-            avisoAcceso.hidden = false;
-            return;
-        }
+    try {
+        const ruta = centroId === 'todos'
+            ? '/supervisor/avance'
+            : `/supervisor/avance?centroId=${encodeURIComponent(centroId)}`;
+        const filas = await FormularioCensal.consultar(ruta);
+        if (consulta !== ultimaConsulta) {return;} // el usuario ya eligió otro centro
+
+        avanceTabla = filas;
+        dibujarTablaCentros();
+    } catch (error) {
+        if (consulta === ultimaConsulta) {mostrarError(error.message);}
     }
-    dibujarTablaCentros(filtrarPorGrupo(censos, estado));
 }
 
-//  Eventos 
+//  Carga inicial
+
+async function cargarDatos() {
+    try {
+        const [centros, avance] = await Promise.all([
+            FormularioCensal.consultar('/supervisor/centros'),
+            FormularioCensal.consultar('/supervisor/avance')
+        ]);
+        avanceZona = avance;
+        avanceTabla = avance;
+
+        document.getElementById('zona-nombre').textContent = centros[0]?.zonaId?.region ?? 'Sin información';
+        cargarFiltroCentros(centros);
+        cargarFiltroPeriodos();
+
+        datosCargados = true;
+        grupoPeriodo.hidden = false;
+        avisoCarga.hidden = avance.length > 0;
+        avisoCarga.textContent = 'Su zona no tiene centros asignados o no hay períodos censales.';
+
+        dibujarResumenZona();
+        dibujarTablaCentros();
+        mostrarVistaActual();
+    } catch (error) {
+        // Ejemplo: 404 "No tiene una zona asignada"
+        avisoCarga.hidden = true;
+        mostrarError(error.message);
+    }
+}
+
+//  Eventos
 
 window.addEventListener('hashchange', mostrarVistaActual);
 
-// Cada vez que cambia un filtro se vuelve a dibujar la lista
-selectCentro.addEventListener('change', () => cargarTablaCentros(selectCentro.value, selectEstado.value));
-selectEstado.addEventListener('change', () => cargarTablaCentros(selectCentro.value, selectEstado.value));
+selectPeriodo.addEventListener('change', () => {
+    dibujarResumenZona();
+    dibujarTablaCentros();
+});
+selectCentro.addEventListener('change', consultarCentro);
+selectEstado.addEventListener('change', dibujarTablaCentros);
 
 document.getElementById('btn-limpiar-filtros').addEventListener('click', () => {
     selectCentro.value = 'todos';
     selectEstado.value = 'todos';
-    cargarTablaCentros('todos', 'todos');
+    consultarCentro();
 });
 
-document.getElementById('btn-demo-otra-zona').addEventListener('click', () => {
-    cargarTablaCentros(CENTRO_OTRA_ZONA, 'todos');
-});
-
-document.getElementById('btn-cerrar-sesion').addEventListener('click', () => {
-    // TODO: cuando exista el login (RF-17), cerrar la sesión y volver a la pantalla de inicio de sesión
-    mostrarToast('Sesión cerrada (simulado).');
-});
-
-//  Inicio 
+//  Inicio
 mostrarVistaActual();
-dibujarResumenZona();
-cargarFiltroCentros();
-cargarTablaCentros('todos', 'todos');
+cargarDatos();
