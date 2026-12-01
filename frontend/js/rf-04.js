@@ -5,13 +5,15 @@ const inputEstado = document.getElementById('estado');
 const formulario = document.querySelector('form');
 const tablaColaboradores = document.getElementById('tabla-colaboradores');
 const plantillaFila = document.getElementById('plantilla-fila');
+const inputContrasena = document.getElementById('contrasena');
+const inputZona = document.getElementById('zona');
+const grupoZona = document.getElementById('grupo-zona');
 
 const REGEX_NOMBRE = /^[A-Za-zÁÉÍÓÚÜáéíóúüÑñ]+( [A-Za-zÁÉÍÓÚÜáéíóúüÑñ]+)*$/;
 const REGEX_CORREO = /^[a-z0-9._-]+@mep\.go\.cr$/i;
-const ROLES_PERMITIDOS = ['tecnico-dae', 'supervisor'];
-const ESTADOS_PERMITIDOS = ['activo', 'inactivo'];
-//Para las badges
-const NOMBRES_ROLES = {'tecnico-dae': 'Tecnico DAE', 'supervisor': 'Supervisor'}
+const ROLES_PERMITIDOS = ['Tecnico DAE', 'Director', 'Supervisor'];
+const ESTADOS_PERMITIDOS = ['false', 'true'];
+
 //Guardar los colaboradores registrados, para la validacion del correo
 let colaboradores = [];
 
@@ -25,19 +27,34 @@ function validarNombre(nombre) {
 function validarCorreo(correo) {
     if (correo === '') {return 'Escriba el correo del colaborador. Ej: sbocann@mep.go.cr';}
     if (!REGEX_CORREO.test(correo)) {return 'El correo debe seguir el formato name@mep.go.cr';}
-    if (colaboradores.some(c => c.correo.toLowerCase() === correo.toLowerCase())) {return 'Este correo ya se encuentra registrado';}
+    if (colaboradores.some(c => c.correoInstitucional.toLowerCase() === correo.toLowerCase())) {return 'Este correo ya se encuentra registrado';}
     return '';
 }
 
 function validarRol(rol) {
     if (ROLES_PERMITIDOS.includes(rol)) {return '';}
-    else {return 'El rol unicamente puede ser Tecnico DAE o Supervisor'}
+    else {return 'El rol unicamente puede ser Tecnico DAE, Director o Supervisor'}
 
 }
 
 function validarEstado(estado) {
     if (ESTADOS_PERMITIDOS.includes(estado)) {return '';}
     else {return 'El estado unicamente puede ser Activo o Inactivo'}
+}
+
+function validarContrasena(contrasena) {
+    if (contrasena === '') {return 'La contrasena no puede estar vacia';}
+    if (contrasena.length < 8) {return 'Escriba al menos 8 caracteres';}
+    return '';
+}
+
+function validarZona(rol, zona) {
+    if (rol === 'Supervisor') {
+        if (zona === '') {return 'Seleccione una zona, el campo no puede quedar vacio';}
+        return '';
+    } else {
+        return '';
+    }
 }
 
 function resaltarError(campo, mensaje) {
@@ -53,59 +70,127 @@ function resaltarExito(campo) {
 }
 
 function limpiarFormulario() {
-    [inputNombre, inputCorreo, inputRol, inputEstado].forEach(campo => {
+    [inputNombre, inputCorreo, inputRol, inputEstado, inputContrasena, inputZona].forEach(campo => {
         campo.classList.remove('is-valid', 'is-invalid');
         const error = document.getElementById('error-' + campo.id);
         if (error) {error.textContent = '';}
     });
+    grupoZona.classList.add('d-none');
 }
 
 function dibujarTabla() {
-    tablaColaboradores.innerHTML = '';
+    tablaColaboradores.replaceChildren();
 
     colaboradores.forEach(colaborador => {
         const copia = plantillaFila.content.cloneNode(true);
         copia.querySelector('.col-nombre').textContent = colaborador.nombre;
-        copia.querySelector('.col-correo').textContent = colaborador.correo;
+        copia.querySelector('.col-correo').textContent = colaborador.correoInstitucional;
         const spanRol = copia.querySelector('.badge-rol');
-        spanRol.textContent = NOMBRES_ROLES[colaborador.rol] || colaborador.rol;
-        const estadoFormateado = colaborador.estado.charAt(0).toUpperCase() + colaborador.estado.slice(1);
+        spanRol.textContent = colaborador.rol;
+        const estadoFormateado = colaborador.estado === true ? "Activo" : "Inactivo"; 
         copia.querySelector('.col-estado').textContent = estadoFormateado;
 
         tablaColaboradores.appendChild(copia);
     })
 }
-formulario.addEventListener('submit', (evento) => {
+
+async function cargarZonas() {
+    try {    
+        const zonas = await FormularioCensal.consultar('/zonas');
+        zonas.forEach(zona => {
+            const texto = `${zona.nombre} (${zona.region})`;
+            //Id
+            const valor = zona._id;
+            //nueva opcion
+            const opcion = new Option(texto, valor);
+            //agregar al select
+            inputZona.appendChild(opcion);
+        });
+    } catch(error) {
+        FormularioCensal.mostrarMensaje(error.message, 'danger');
+    }
+}
+
+async function cargarColaboradores() {
+    try {
+        colaboradores = await FormularioCensal.consultar('/usuarios');
+        dibujarTabla();
+    } catch(error) {
+        FormularioCensal.mostrarMensaje(error.message, 'danger');
+    }
+}
+
+//Mostrar el campo para agregar zona si se selecciona como rol supervisor
+inputRol.addEventListener('change', () => {
+    const esSupervisor = inputRol.value === 'Supervisor';
+    grupoZona.classList.toggle('d-none', !esSupervisor);
+    inputZona.value = esSupervisor ? inputZona.value : '';
+})
+
+const btnRegistrar = document.querySelector('#btn-registrar');
+
+formulario.addEventListener('submit', async (evento) => {
     evento.preventDefault();
+
+    //ocultar alerta anterior
+    document.getElementById('mensaje').classList.add('d-none');
+
     // 1. Leer valores aplicando .trim()
     const nombre = inputNombre.value.trim();
     const correo = inputCorreo.value.trim();
     const rol = inputRol.value.trim();
     const estado = inputEstado.value.trim();
-
+    const contrasena = inputContrasena.value;
+    const zona = inputZona.value.trim();
+    
     // 2. Llamar validadores
     const errorNombre = validarNombre(nombre);
     const errorCorreo = validarCorreo(correo);
     const errorRol = validarRol(rol);
     const errorEstado = validarEstado(estado);
+    const errorContrasena = validarContrasena(contrasena);
+    const errorZona = validarZona(rol, zona);
 
     // 3. Resaltar cada campo según corresponda
     if (errorNombre) { resaltarError(inputNombre, errorNombre); } else { resaltarExito(inputNombre); }
     if (errorCorreo) { resaltarError(inputCorreo, errorCorreo); } else { resaltarExito(inputCorreo); }
     if (errorRol) { resaltarError(inputRol, errorRol); } else { resaltarExito(inputRol); }
     if (errorEstado) { resaltarError(inputEstado, errorEstado); } else { resaltarExito(inputEstado); }
+    if (errorContrasena) { resaltarError(inputContrasena, errorContrasena); } else { resaltarExito(inputContrasena); }
+    if (rol === 'Supervisor') {
+        if (errorZona) { resaltarError(inputZona, errorZona); } else { resaltarExito(inputZona); }
+    }
 
     // Si hay algún error, detenemos el proceso
-    if (errorNombre || errorCorreo || errorRol || errorEstado) {return;}
+    if (errorNombre || errorCorreo || errorRol || errorEstado || errorContrasena || errorZona) {return;}
 
-    // 4. Si no hay errores, agregar el colaborador al arreglo
-    const nuevoColaborador = { nombre, correo, rol, estado };
-    colaboradores.push(nuevoColaborador);
+    //Armar lo que se va al backend
+    const nuevoColaborador = {
+        nombre,
+        correoInstitucional : correo,
+        contrasena,
+        rol,
+        estado : estado === 'true',
+        ...(rol === 'Supervisor' && {zonaId: zona})
+    };
 
-    // Dibujar la tabla clonando la plantilla
-    dibujarTabla();
+    btnRegistrar.disabled = true;
 
-    // 5. Limpiar el formulario y las clases de validación (is-valid)
-    formulario.reset();
-    limpiarFormulario();
+    try {
+        await FormularioCensal.consultar('/usuarios', {method: 'POST', body: JSON.stringify(nuevoColaborador)});
+        FormularioCensal.mostrarMensaje('Colaborador agregado exitosamente', 'success');
+         // 5. Limpiar el formulario y las clases de validación (is-valid)
+        formulario.reset();
+        limpiarFormulario();
+        await cargarColaboradores();
+    } catch(error) {
+        const esErrorCorreo = error.message.toLowerCase().includes('correo');
+        if (esErrorCorreo) {resaltarError(inputCorreo, error.message)}
+        else {FormularioCensal.mostrarMensaje(error.message, 'danger');}
+    } finally {
+        btnRegistrar.disabled = false;
+    }
 });
+
+cargarZonas();
+cargarColaboradores();
