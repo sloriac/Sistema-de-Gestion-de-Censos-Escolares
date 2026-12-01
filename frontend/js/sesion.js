@@ -23,9 +23,10 @@ const Sesion = (() => {
         ],
         'Director': [
             { pagina: 'rf-10.html', nombre: 'Mi centro educativo', descripcion: 'Ver la información precargada.' },
-            { pagina: 'rf-11.html', nombre: 'Completar censo', descripcion: 'Llenar el formulario y guardar borrador.' },
-            { pagina: 'rf-13.html', nombre: 'Estado de mi censo', descripcion: 'Consultar el estado y las observaciones.' }
-            // Cuando exista la pantalla de RF-14 se agrega aquí
+            { pagina: 'rf-11.html', nombre: 'Completar censo', descripcion: 'Llenar y enviar el formulario.' },
+            { pagina: 'rf-12.html', nombre: 'Borrador del censo', descripcion: 'Guardar el avance antes de enviar.' },
+            { pagina: 'rf-13.html', nombre: 'Estado de mi censo', descripcion: 'Consultar el estado y las observaciones.' },
+            { pagina: 'rf-14.html', nombre: 'Corregir censo', descripcion: 'Corregir y reenviar un censo con observaciones.' }
         ],
         'Supervisor': [
             { pagina: 'rf-15.html', nombre: 'Avance de la zona', descripcion: 'Censos de los centros asignados.' },

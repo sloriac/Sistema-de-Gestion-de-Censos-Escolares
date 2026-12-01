@@ -1,5 +1,3 @@
-import { SupervisorModule } from './supervisor/supervisor.module';
-SupervisorModule,
 import { IsIn, IsMongoId, IsOptional } from 'class-validator';
 import type { Formato } from '../../common/exportar';
 

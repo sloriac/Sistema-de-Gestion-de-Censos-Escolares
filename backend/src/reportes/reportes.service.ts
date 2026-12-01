@@ -52,7 +52,7 @@ export class ReportesService {
         const datos = await this.estadisticos(periodos);
         const filas = datos.periodos.flatMap((periodo) =>
             [{ region: 'Nacional', ...periodo.nacional }, ...periodo.regiones].flatMap((grupo) =>
-                grupo.estados.map((e) => [periodo.periodo, periodo.aviso, grupo.region, e.estado, e.cantidad, ${e.porcentaje}%]),
+                grupo.estados.map((e) => [periodo.periodo, periodo.aviso, grupo.region, e.estado, e.cantidad, `${e.porcentaje}%`]),
             ),
         );
         return exportarTabla('reporte-estadistico', ['Periodo', 'Datos', 'Región', 'Estado', 'Cantidad', 'Porcentaje'], filas, formato);
