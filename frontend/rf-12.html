@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SICEN | Guardar Borrador</title>
+
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+
+    <!-- Estilos generales y propios -->
+    <link rel="stylesheet" href="css/estilos-generales.css">
+    <link rel="stylesheet" href="css/rf-12.css">
+    <script src="js/sesion.js"></script>
+</head>
+
+<body>
+
+    <header>
+        <div class="container">
+            <nav class="navbar navbar-expand-lg bg-light w-100 px-3 py-2 justify-content-between"
+                 data-bs-theme="light">
+
+                <div>
+                    <figure class="m-0">
+                        <img src="assets/logo-mep.png"
+                             alt="Logotipo del Ministerio de Educación Pública"
+                             class="logo-mep">
+                    </figure>
+                </div>
+
+                <div>
+                    <h1 class="navbar-brand">Borrador del Censo</h1>
+                </div>
+
+                <div>
+                    <button type="button" class="btn btn-primary" id="btn-volver">
+                        Volver
+                    </button>
+                </div>
+
+            </nav>
+        </div>
+    </header>
+
+    <main class="container py-4">
+
+        <h2>Guardar borrador del censo</h2>
+
+        <p>Guarde su avance y continúe después. Los campos obligatorios solo se exigen al enviar el censo.</p>
+
+        <div id="estado-periodo" class="alert alert-info">
+            Cargando el formulario censal...
+        </div>
+
+        <div id="mensaje" class="alert d-none" role="alert"></div>
+        <div id="estado-borrador" class="alert alert-info d-none" role="status"></div>
+
+        <form id="formulario-censal" class="d-none" novalidate>
+
+            <div class="card mb-4">
+
+                <div class="card-header">
+                    Información del centro educativo
+                </div>
+
+                <div class="card-body">
+
+                    <div class="mb-3">
+                        <label for="nombre-centro" class="form-label">
+                            Nombre del centro educativo
+                        </label>
+                        <input type="text" class="form-control" id="nombre-centro" readonly>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="codigo-centro" class="form-label">
+                            Código del centro educativo
+                        </label>
+                        <input type="text" class="form-control" id="codigo-centro" readonly>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="oferta-educativa" class="form-label">
+                            Oferta educativa autorizada
+                        </label>
+                        <input type="text" class="form-control" id="oferta-educativa" readonly>
+                    </div>
+
+                    <p class="texto-ayuda mb-0">
+                        Esta información es de solo lectura y no se puede modificar.
+                    </p>
+
+                </div>
+            </div>
+
+            <!--Secciones y campos del formulario aprobado-->
+            <div id="secciones"></div>
+
+            <div class="d-flex flex-wrap gap-2">
+
+                <button type="submit" class="btn btn-secondary" id="btn-borrador">
+                    Guardar borrador
+                </button>
+
+                <button type="button" class="btn btn-outline-primary" id="btn-ir-enviar">
+                    Completar y enviar
+                </button>
+
+            </div>
+
+        </form>
+
+    </main>
+
+    <script src="js/formulario-censal.js"></script>
+    <script src="js/rf-12.js"></script>
+
+</body>
+</html>
