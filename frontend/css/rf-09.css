@@ -5,6 +5,7 @@
     font-weight: 500;
 }
 
+.badge-estado-sin-iniciar { background-color: #374151; }
 .badge-estado-borrador { background-color: #5F6B7A; }
 .badge-estado-enviado { background-color: var(--color-info, #0277BD); }
 .badge-estado-con-observaciones { background-color: var(--color-advertencia, #B45309); }
@@ -44,5 +45,12 @@
 
     body {
         background-color: #FFFFFF;
+    }
+
+    /* Los colores de fondo (badges, barra) se imprimen aunque el navegador los ahorre por defecto */
+    .badge-estado,
+    .progress-bar {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
     }
 }
