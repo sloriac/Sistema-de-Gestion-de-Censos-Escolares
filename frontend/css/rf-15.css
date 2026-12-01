@@ -4,6 +4,7 @@
     font-weight: 500;
 }
 
+.badge-estado-sin-iniciar { background-color: #374151; }
 .badge-estado-borrador { background-color: #5F6B7A; }
 .badge-estado-enviado { background-color: var(--color-info, #0277BD); }
 .badge-estado-con-observaciones { background-color: var(--color-advertencia, #B45309); }
