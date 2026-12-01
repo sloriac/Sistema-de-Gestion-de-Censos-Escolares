@@ -1,8 +1,6 @@
 // RF-08: el Técnico DAE registra inconsistencias de un censo y lo devuelve al Director.
 const LONGITUD_MINIMA_DESCRIPCION = 10;
-const CLAVE_ALMACEN = 'rf-08-datos';
-
-const CAMPOS_CENSO = ['Nombre del centro', 'Código institucional', 'Cantidad de estudiantes', 'Hombres', 'Mujeres'];
+const PAGINA_CENSOS = 'rf-07.html#/censos';
 
 const NOMBRES_ESTADO = {
     borrador: 'Borrador',
@@ -12,64 +10,39 @@ const NOMBRES_ESTADO = {
     rechazado: 'Rechazado'
 };
 
-// Datos simulados 
+// _id del censo del centro; llega en la URL: rf-08.html?id=...
+const registroId = new URLSearchParams(location.search).get('id');
 
-function crearDatosIniciales() {
-    return {
-        censo: {
-            centro: 'CTP Guápiles',
-            codigo: 'CE-001',
-            estado: 'enviado',
-            ultimaModificacion: '2026-11-24T09:30:00'
-        },
-        inconsistencias: [
-            { id: 'inc-1', campoAfectado: 'Cantidad de estudiantes', descripcion: 'La cantidad indicada no coincide con el documento presentado. Favor revisar.', estado: 'pendiente', fecha: '2026-11-24T10:15:00' },
-            { id: 'inc-2', campoAfectado: 'Código institucional', descripcion: 'El código tiene un dígito de más.', estado: 'corregida', fecha: '2026-11-23T14:00:00' }
-        ],
-        siguienteId: 3
-    };
-}
+let censo = null;             // registro de GET /tecnico/censos
+let inconsistencias = [];     // GET /censos-centro/:id/inconsistencias
+let accionConfirmada = null;  // lo que se ejecuta al aceptar el modal
 
-// Se guarda en localStorage para que los cambios sobrevivan al recargar la página
-function cargarDatos() {
-    try {
-        const guardado = localStorage.getItem(CLAVE_ALMACEN);
-        if (guardado) {return JSON.parse(guardado);}
-    } catch (error) {
-        // Si localStorage no está disponible se usan los datos iniciales
-    }
-    return crearDatosIniciales();
-}
-
-function guardarDatos() {
-    try {
-        localStorage.setItem(CLAVE_ALMACEN, JSON.stringify(datos));
-    } catch (error) {
-        // Si no se puede guardar, los cambios duran mientras la página esté abierta
-    }
-}
-
-let datos = cargarDatos();
-
-// Elementos de la página 
+// Elementos de la página
 
 const formularioInconsistencia = document.getElementById('formulario-inconsistencia');
 const selectCampoAfectado = document.getElementById('campo-afectado');
 const textareaDescripcion = document.getElementById('descripcion');
 const contadorDescripcion = document.getElementById('contador-descripcion');
 const grupoFormulario = document.getElementById('grupo-formulario');
+const errorFormulario = document.getElementById('error-formulario');
+const botonGuardar = document.getElementById('btn-guardar');
 const tbodyInconsistencias = document.getElementById('tbody-inconsistencias');
 const botonDevolver = document.getElementById('btn-devolver');
-const modalDevolver = new bootstrap.Modal(document.getElementById('modal-devolver'));
+const botonConfirmar = document.getElementById('btn-confirmar');
+const contenidoPagina = document.getElementById('contenido-pagina');
+const avisoPagina = document.getElementById('aviso-pagina');
 
-//  Utilidades 
+//  Utilidades
 
-function formatearFecha(iso) {
-    return new Date(iso).toLocaleDateString('es-CR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+// El modal se obtiene al usarlo
+function obtenerModal() {
+    return bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-confirmar'));
 }
 
-function formatearFechaHora(iso) {
-    return new Date(iso).toLocaleString('es-CR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+function mostrarAvisoPagina(texto, tipo) {
+    avisoPagina.textContent = texto;
+    avisoPagina.className = 'alert alert-' + tipo;
+    avisoPagina.hidden = texto === '';
 }
 
 // Badge del estado del censo: siempre con texto y color
@@ -80,22 +53,15 @@ function crearBadgeEstado(estado) {
     return badge;
 }
 
-function crearOpcion(valor, texto) {
-    const opcion = document.createElement('option');
-    opcion.value = valor;
-    opcion.textContent = texto;
-    return opcion;
-}
-
 function mostrarToast(texto, tipo) {
     const toast = document.getElementById('toast-mensaje');
     document.getElementById('toast-texto').textContent = texto;
     toast.classList.toggle('text-bg-danger', tipo === 'error');
     toast.classList.toggle('text-bg-success', tipo !== 'error');
-    bootstrap.Toast.getOrCreateInstance(toast).show();
+    bootstrap.Toast.getOrCreateInstance(toast, { delay: 6000 }).show();
 }
 
-// Misma convención que rf-01.js: el error de un campo con id "x" va en "error-x"
+// El error de un campo con id "x" va en "error-x"
 function resaltarError(campo, mensaje) {
     campo.classList.remove('is-valid');
     campo.classList.add('is-invalid');
@@ -118,6 +84,12 @@ function limpiarValidacion(campo) {
     document.getElementById('error-' + campo.id).textContent = '';
 }
 
+// Errores del servidor que no pertenecen a un campo en particular
+function mostrarErrorFormulario(texto) {
+    errorFormulario.textContent = texto;
+    errorFormulario.hidden = texto === '';
+}
+
 // Validaciones (devuelven '' si todo está bien)
 
 function validarCampoAfectado(valor) {
@@ -133,50 +105,82 @@ function validarDescripcion(texto) {
     return '';
 }
 
-//  Dibujar la pantalla 
+//  Reglas
 
-// Solo se registran inconsistencias mientras el censo está "enviado" (en revisión)
+function periodoActivo(periodo) {
+    if (!periodo) {return false;}
+    const ahora = new Date();
+    return new Date(periodo.fechaApertura) <= ahora && ahora <= new Date(periodo.fechaCierre);
+}
+
+// Solo se registra y se devuelve un censo "enviado" y dentro del período
 function censoEnRevision() {
-    return datos.censo.estado === 'enviado';
+    return censo.estado === 'enviado' && periodoActivo(censo.censoId);
+}
+
+// Explica por qué el censo no se puede revisar
+function motivoNoRevisable() {
+    if (censo.estado !== 'enviado') {
+        return `Este censo está en estado "${NOMBRES_ESTADO[censo.estado]}". Solo se pueden registrar inconsistencias mientras esté "Enviado".`;
+    }
+    return 'El período censal no está activo: ya no se pueden registrar inconsistencias.';
 }
 
 function contarPendientes() {
-    return datos.inconsistencias.filter((i) => i.estado === 'pendiente').length;
+    return inconsistencias.filter((i) => i.estado === 'pendiente').length;
 }
 
+//  Carga de datos
+
+// La cabecera sale de la lista del Técnico, que trae el nombre y código del centro
+async function cargarDatos() {
+    const censos = await FormularioCensal.consultar('/tecnico/censos');
+    censo = censos.find((c) => c._id === registroId);
+    if (!censo) {
+        throw new Error('El censo no existe o su centro no está asignado a usted.');
+    }
+    inconsistencias = await FormularioCensal.consultar(`/censos-centro/${censo._id}/inconsistencias`);
+}
+
+//  Dibujar la pantalla
+
+// Opciones: los nombres de campo (sin repetir) que el Director respondió
 function llenarCamposAfectados() {
-    selectCampoAfectado.replaceChildren(crearOpcion('', 'Seleccione un campo'));
-    CAMPOS_CENSO.forEach((campo) => {
-        selectCampoAfectado.appendChild(crearOpcion(campo, campo));
-    });
+    const elegido = selectCampoAfectado.value;
+    const nombres = [...new Set(censo.respuestas.map((r) => r.nombreCampo))];
+
+    selectCampoAfectado.replaceChildren(
+        new Option('Seleccione un campo', ''),
+        ...nombres.map((nombre) => new Option(nombre, nombre))
+    );
+    if (nombres.includes(elegido)) {selectCampoAfectado.value = elegido;}
 }
 
 function dibujarCabecera() {
-    document.getElementById('centro-nombre').textContent = datos.censo.centro;
-    document.getElementById('centro-codigo').textContent = datos.censo.codigo;
-    document.getElementById('centro-estado').replaceChildren(crearBadgeEstado(datos.censo.estado));
-    document.getElementById('centro-fecha').textContent = formatearFechaHora(datos.censo.ultimaModificacion);
+    document.getElementById('centro-nombre').textContent = censo.centroEducativoId.nombre;
+    document.getElementById('centro-codigo').textContent = censo.centroEducativoId.codigo;
+    document.getElementById('centro-periodo').textContent = censo.censoId?.periodo ?? 'Sin período';
+    document.getElementById('centro-estado').replaceChildren(crearBadgeEstado(censo.estado));
+    document.getElementById('centro-fecha').textContent = FormularioCensal.formatearFecha(censo.ultimaModificacion);
 
     const aviso = document.getElementById('aviso-no-revisable');
     grupoFormulario.disabled = !censoEnRevision();
     aviso.hidden = censoEnRevision();
-    if (!censoEnRevision()) {
-        aviso.textContent = `Este censo está en estado "${NOMBRES_ESTADO[datos.censo.estado]}". Solo se pueden registrar inconsistencias mientras esté "Enviado".`;
-    }
+    if (!censoEnRevision()) {aviso.textContent = motivoNoRevisable();}
 }
 
 function dibujarInconsistencias() {
     tbodyInconsistencias.replaceChildren();
-    document.getElementById('sin-inconsistencias').hidden = datos.inconsistencias.length > 0;
+    document.getElementById('sin-inconsistencias').hidden = inconsistencias.length > 0;
 
     // Las más recientes primero
-    const ordenadas = [...datos.inconsistencias].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+    const ordenadas = [...inconsistencias].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
 
     ordenadas.forEach((inconsistencia) => {
         const copia = document.getElementById('plantilla-inconsistencia').content.cloneNode(true);
         copia.querySelector('.inc-campo').textContent = inconsistencia.campoAfectado;
         copia.querySelector('.inc-descripcion').textContent = inconsistencia.descripcion;
-        copia.querySelector('.inc-fecha').textContent = formatearFecha(inconsistencia.fecha);
+        copia.querySelector('.inc-fecha').textContent = FormularioCensal.formatearFecha(inconsistencia.fecha);
 
         // El estado de la inconsistencia (pendiente o corregida) lleva texto y color
         const badge = copia.querySelector('.inc-estado');
@@ -185,7 +189,7 @@ function dibujarInconsistencias() {
         badge.classList.add(corregida ? 'text-bg-success' : 'text-bg-warning');
 
         const botonCorregir = copia.querySelector('.inc-corregir');
-        botonCorregir.dataset.id = inconsistencia.id;
+        botonCorregir.dataset.id = inconsistencia._id;
         botonCorregir.hidden = corregida;
 
         tbodyInconsistencias.appendChild(copia);
@@ -198,15 +202,29 @@ function dibujarBotonDevolver() {
 
     botonDevolver.disabled = !(censoEnRevision() && pendientes > 0);
 
-    if (!censoEnRevision()) {ayuda.textContent = 'El censo ya no está en revisión.';}
+    if (!censoEnRevision()) {ayuda.textContent = 'El censo no está en revisión.';}
     else if (pendientes === 0) {ayuda.textContent = 'Registre al menos una inconsistencia para poder devolver el censo.';}
     else {ayuda.textContent = `${pendientes} inconsistencia(s) pendiente(s) de devolver al Director.`;}
 }
 
 function dibujarTodo() {
+    llenarCamposAfectados();
     dibujarCabecera();
     dibujarInconsistencias();
     dibujarBotonDevolver();
+}
+
+// Pide los datos al backend y vuelve a dibujar
+async function actualizarPantalla() {
+    try {
+        await cargarDatos();
+        dibujarTodo();
+        contenidoPagina.hidden = false;
+        mostrarAvisoPagina('', 'info');
+    } catch (error) {
+        contenidoPagina.hidden = true;
+        mostrarAvisoPagina(error.message, 'danger');
+    }
 }
 
 function actualizarContador() {
@@ -218,16 +236,13 @@ function limpiarFormulario() {
     textareaDescripcion.value = '';
     limpiarValidacion(selectCampoAfectado);
     limpiarValidacion(textareaDescripcion);
+    mostrarErrorFormulario('');
     actualizarContador();
 }
 
-//  Eventos 
+//  Acciones
 
-textareaDescripcion.addEventListener('input', actualizarContador);
-document.getElementById('btn-cancelar').addEventListener('click', limpiarFormulario);
-
-// Guardar una inconsistencia
-formularioInconsistencia.addEventListener('submit', (evento) => {
+async function guardarInconsistencia(evento) {
     evento.preventDefault();
 
     const campoAfectado = selectCampoAfectado.value;
@@ -237,60 +252,91 @@ formularioInconsistencia.addEventListener('submit', (evento) => {
     const errorDescripcion = validarDescripcion(descripcion);
     aplicarValidacion(selectCampoAfectado, errorCampo);
     aplicarValidacion(textareaDescripcion, errorDescripcion);
+    mostrarErrorFormulario('');
     if (errorCampo !== '' || errorDescripcion !== '') {return;}
 
-    datos.inconsistencias.push({
-        id: 'inc-' + datos.siguienteId++,
-        campoAfectado,
-        descripcion,
-        estado: 'pendiente',
-        fecha: new Date().toISOString()
-    });
-    guardarDatos();
+    botonGuardar.disabled = true;
+    try {
+        await FormularioCensal.consultar(`/censos-centro/${censo._id}/inconsistencias`, {
+            method: 'POST',
+            body: JSON.stringify({ campoAfectado, descripcion })
+        });
+        limpiarFormulario();
+        mostrarToast('Inconsistencia registrada correctamente.');
+    } catch (error) {
+        mostrarErrorFormulario(error.message);
+    }
+    await actualizarPantalla();
+    botonGuardar.disabled = false;
+}
 
-    mostrarToast('Inconsistencia registrada correctamente.');
-    limpiarFormulario();
-    dibujarTodo();
-});
+// Muestra el modal y guarda la acción que se ejecutará si se confirma
+function pedirConfirmacion(titulo, texto, textoBoton, accion) {
+    document.getElementById('titulo-modal-confirmar').textContent = titulo;
+    document.getElementById('texto-modal-confirmar').textContent = texto;
+    botonConfirmar.textContent = textoBoton;
+    accionConfirmada = accion;
+    obtenerModal().show();
+}
+
+// Envía la acción confirmada, avisa el resultado y recarga
+async function ejecutarAccion(ruta, metodo, mensajeExito) {
+    try {
+        await FormularioCensal.consultar(ruta, { method: metodo });
+        mostrarToast(mensajeExito);
+    } catch (error) {
+        mostrarToast(error.message, 'error');
+    }
+    await actualizarPantalla();
+}
+
+//  Eventos
+
+formularioInconsistencia.addEventListener('submit', guardarInconsistencia);
+textareaDescripcion.addEventListener('input', actualizarContador);
+document.getElementById('btn-cancelar').addEventListener('click', limpiarFormulario);
 
 // Marcar como corregida (un solo escuchador para todos los botones de la tabla)
 tbodyInconsistencias.addEventListener('click', (evento) => {
     const boton = evento.target.closest('.inc-corregir');
     if (!boton) {return;}
 
-    const inconsistencia = datos.inconsistencias.find((i) => i.id === boton.dataset.id);
-    inconsistencia.estado = 'corregida';
-    guardarDatos();
-
-    mostrarToast('Inconsistencia marcada como corregida.');
-    dibujarTodo();
+    const inconsistencia = inconsistencias.find((i) => i._id === boton.dataset.id);
+    pedirConfirmacion(
+        'Marcar como corregida',
+        `¿Marcar como corregida la inconsistencia del campo "${inconsistencia.campoAfectado}"? Esta acción no se puede deshacer.`,
+        'Marcar corregida',
+        () => ejecutarAccion(`/inconsistencias/${inconsistencia._id}`, 'PATCH', 'Inconsistencia marcada como corregida.')
+    );
 });
 
 // Devolver con observaciones: primero se pide confirmación
 botonDevolver.addEventListener('click', () => {
-    document.getElementById('texto-modal-devolver').textContent =
-        `Se devolverán ${contarPendientes()} inconsistencia(s) pendiente(s) al Director de ${datos.censo.centro}. El censo pasará al estado "Con observaciones".`;
-    modalDevolver.show();
+    pedirConfirmacion(
+        'Devolver con observaciones',
+        `Se devolverán ${contarPendientes()} inconsistencia(s) pendiente(s) al Director de ${censo.centroEducativoId.nombre}. El censo pasará al estado "Con observaciones".`,
+        'Devolver',
+        () => ejecutarAccion(
+            `/censos-centro/${censo._id}/inconsistencias/devolver-con-observaciones`,
+            'POST',
+            'Censo devuelto al Director con observaciones.'
+        )
+    );
 });
 
-document.getElementById('btn-confirmar-devolver').addEventListener('click', () => {
-    datos.censo.estado = 'con_observaciones';
-    guardarDatos();
-
-    modalDevolver.hide();
-    mostrarToast('Censo devuelto al Director con observaciones.');
-    dibujarTodo();
+botonConfirmar.addEventListener('click', () => {
+    const accion = accionConfirmada;
+    accionConfirmada = null; // evita ejecutarla dos veces con doble clic
+    obtenerModal().hide();
+    accion?.();
 });
 
-document.getElementById('btn-reiniciar').addEventListener('click', () => {
-    datos = crearDatosIniciales();
-    guardarDatos();
-    limpiarFormulario();
-    dibujarTodo();
-    mostrarToast('Datos de prueba reiniciados.');
-});
-
-// Inicio 
-llenarCamposAfectados();
+//  Inicio
 actualizarContador();
-dibujarTodo();
+
+if (registroId) {
+    actualizarPantalla();
+} else {
+    mostrarAvisoPagina('No se indicó el censo a revisar. Volviendo a la lista de censos…', 'warning');
+    setTimeout(() => location.replace(PAGINA_CENSOS), 2500);
+}
