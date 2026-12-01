@@ -48,27 +48,22 @@
                                     <div class="col-12 col-md-6">
                                         <label for="zona" class="form-label">Zona / Región</label>
                                         <select class="form-select" id="zona" disabled aria-describedby="ayuda-zona">
-                                            <option value="Limón">Limón</option>
+                                            <option>Cargando…</option>
                                         </select>
                                         <p class="form-text mb-0" id="ayuda-zona">Solo puede consultar la zona que tiene asignada.</p>
                                     </div>
                                     <div class="col-12 col-md-6">
                                         <label for="periodo" class="form-label">Período</label>
-                                        <select class="form-select" id="periodo" required>
+                                        <select class="form-select" id="periodo" aria-describedby="error-periodo" required>
                                             <option value="">Seleccione un período</option>
-                                            <option value="censo-2026">Censo Educativo 2026</option>
-                                            <option value="censo-2025">Censo Educativo 2025</option>
                                         </select>
                                         <p class="invalid-feedback" id="error-periodo"></p>
                                     </div>
                                     <div class="col-12 d-grid d-md-block">
-                                        <button type="submit" class="btn btn-primary" id="btn-generar">Generar reporte</button>
+                                        <button type="submit" class="btn btn-primary" id="btn-generar" disabled>Generar reporte</button>
                                     </div>
                                 </div>
                             </form>
-                            <div class="mt-3">
-                                <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-demo-otra-zona">Demo: pedir el reporte de OTRA zona</button>
-                            </div>
                         </div>
                     </section>
 
@@ -110,7 +105,7 @@
                                     <div class="progress mb-2" role="progressbar" aria-label="Avance regional de censos" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" id="progreso-reporte">
                                         <div class="progress-bar" id="barra-reporte">0%</div>
                                     </div>
-                                    <p class="text-secondary small mb-0">Completado = Aprobado. En proceso = Enviado o Con observaciones. Pendiente = Borrador o Rechazado.</p>
+                                    <p class="text-secondary small mb-0">Completado = Aprobado. En proceso = Enviado o Con observaciones. Pendiente = Borrador, Rechazado o Sin iniciar.</p>
                                 </div>
                             </div>
                         </div>
@@ -125,6 +120,7 @@
                                             <tr>
                                                 <th scope="col">Centro</th>
                                                 <th scope="col">Código</th>
+                                                <th scope="col">Categoría</th>
                                                 <th scope="col">Estado</th>
                                             </tr>
                                         </thead>
@@ -138,7 +134,7 @@
                             <button type="button" class="btn btn-primary" id="btn-descargar-pdf">Descargar PDF</button>
                             <button type="button" class="btn btn-primary" id="btn-descargar-excel">Descargar Excel</button>
                         </div>
-                        <p class="text-secondary small mt-2 no-imprimir">El PDF abre la ventana de impresión: elija "Guardar como PDF". El Excel se descarga como archivo .csv, que Excel abre directamente.</p>
+                        <p class="text-secondary small mt-2 no-imprimir">Los archivos descargados incluyen todos los períodos censales de su zona.</p>
                     </section>
 
                 </div>
@@ -161,12 +157,14 @@
         <tr>
             <td class="fila-nombre"></td>
             <td class="fila-codigo"></td>
+            <td class="fila-categoria"></td>
             <td class="fila-estado"></td>
         </tr>
     </template>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
 
+    <script src="js/formulario-censal.js"></script>
     <script src="js/rf-16.js"></script>
 
 </body>
