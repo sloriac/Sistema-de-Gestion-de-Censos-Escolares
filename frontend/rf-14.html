@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SICEN | Corregir Censo</title>
+
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+
+    <!-- Estilos generales y propios -->
+    <link rel="stylesheet" href="css/estilos-generales.css">
+    <link rel="stylesheet" href="css/rf-14.css">
+    <script src="js/sesion.js"></script>
+</head>
+
+<body>
+
+    <header>
+        <div class="container">
+            <nav class="navbar navbar-expand-lg bg-light w-100 px-3 py-2 justify-content-between"
+                 data-bs-theme="light">
+
+                <div>
+                    <figure class="m-0">
+                        <img src="assets/logo-mep.png"
+                             alt="Logotipo del Ministerio de Educación Pública"
+                             class="logo-mep">
+                    </figure>
+                </div>
+
+                <div>
+                    <h1 class="navbar-brand">Corrección de Censo</h1>
+                </div>
+
+                <div>
+                    <button type="button" class="btn btn-primary" id="btn-volver">
+                        Volver
+                    </button>
+                </div>
+
+            </nav>
+        </div>
+    </header>
+
+    <main class="container py-4">
+
+        <h2>Corregir y reenviar censo</h2>
+
+        <p>Revise las observaciones del Técnico de la DAE, corrija la información y reenvíe el censo.</p>
+
+        <div id="estado-periodo" class="alert alert-info">
+            Cargando el censo...
+        </div>
+
+        <div id="mensaje" class="alert d-none" role="alert"></div>
+        <div id="estado-borrador" class="alert alert-info d-none" role="status"></div>
+
+        <section id="panel-observaciones" class="card border-warning mb-4 d-none">
+            <div class="card-header">
+                Observaciones registradas
+            </div>
+            <ul class="list-group list-group-flush" id="lista-observaciones"></ul>
+        </section>
+
+        <form id="formulario-censal" class="d-none" novalidate>
+
+            <div class="card mb-4">
+
+                <div class="card-header">
+                    Información del centro educativo
+                </div>
+
+                <div class="card-body">
+
+                    <div class="mb-3">
+                        <label for="nombre-centro" class="form-label">
+                            Nombre del centro educativo
+                        </label>
+
+                        <input type="text"
+                               class="form-control"
+                               id="nombre-centro"
+                               readonly>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="codigo-centro" class="form-label">
+                            Código del centro educativo
+                        </label>
+
+                        <input type="text"
+                               class="form-control"
+                               id="codigo-centro"
+                               readonly>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="oferta-educativa" class="form-label">
+                            Oferta educativa autorizada
+                        </label>
+
+                        <input type="text"
+                               class="form-control"
+                               id="oferta-educativa"
+                               readonly>
+                    </div>
+
+                    <p class="texto-ayuda mb-0">
+                        Esta información es de solo lectura y no se puede modificar.
+                    </p>
+
+                </div>
+            </div>
+
+            <!--Secciones y campos del formulario aprobado-->
+            <div id="secciones"></div>
+
+            <div class="d-flex flex-wrap gap-2">
+
+                <button type="button" class="btn btn-secondary" id="btn-borrador">
+                    Guardar cambios
+                </button>
+
+                <button type="submit" class="btn btn-primary" id="btn-enviar">
+                    Reenviar censo
+                </button>
+
+            </div>
+
+        </form>
+
+    </main>
+
+    <!--Confirmación del envío definitivo-->
+    <div class="modal fade" id="modal-confirmacion" tabindex="-1" aria-labelledby="titulo-confirmacion" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="titulo-confirmacion">Reenviar censo</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    El censo volverá a revisión y no podrá modificarlo. ¿Desea reenviarlo?
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" id="btn-confirmar">Reenviar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+    <script src="js/formulario-censal.js"></script>
+    <script src="js/rf-14.js"></script>
+
+</body>
+</html>
