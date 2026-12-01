@@ -83,4 +83,31 @@ export class ReportesService {
             };
         }));
     }
+
+    // RF-16: consolidado de la zona del Supervisor
+    async zona(supervisorId: string, zonaPedida?: string) {
+        const zonaId = await this.acceso.zonaDelSupervisor(supervisorId);
+        if (zonaPedida && zonaPedida !== zonaId) throw new ForbiddenException('Solo puede ver reportes de su zona');
+        const centros = await this.acceso.centrosDelSupervisor(supervisorId);
+        const censos = await this.censosModel.find().sort({ fechaApertura: -1 });
+        const registros = await this.censosCentroModel.find({ centroEducativoId: { $in: centros.map((c) => c._id) } });
+
+        return {
+            zonaId,
+            periodos: censos.map((censo) => {
+                const detalle = centros.map((centro) => {
+                    const registro = registros.find((r) => r.censoId.toString() === censo.id && r.centroEducativoId.toString() === centro.id);
+                    return { codigo: centro.codigo, centro: centro.nombre, estado: (registro?.estado ?? 'sin_iniciar') as string };
+                });
+                const conRegistro = detalle.map((d) => d.estado).filter((estado) => estado !== 'sin_iniciar');
+                return { periodo: censo.periodo, ...resumir(centros.length, conRegistro), centros: detalle };
+            }),
+        };
+    }
+
+    async exportarZona(supervisorId: string, formato: Formato, zonaPedida?: string) {
+        const reporte = await this.zona(supervisorId, zonaPedida);
+        const filas = reporte.periodos.flatMap((p) => p.centros.map((c) => [p.periodo, c.codigo, c.centro, c.estado]));
+        return exportarTabla('reporte-de-zona', ['Periodo', 'Código', 'Centro educativo', 'Estado'], filas, formato);
+    }
 }
