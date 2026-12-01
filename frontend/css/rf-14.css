@@ -1,0 +1,12 @@
+/* RF-14: corregir y reenviar censo */
+#panel-observaciones .card-header {
+    font-weight: 600;
+}
+
+#lista-observaciones .list-group-item {
+    white-space: pre-line;
+}
+
+#secciones .card-header {
+    font-weight: 600;
+}
