@@ -3,6 +3,9 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { RolUsuario } from '../usuarios/schemas/usuarios.schema';
 import { ReportesService } from './reportes.service';
 import { EstadisticosDto, ExportarEstadisticosDto } from './dto/estadisticos.dto';
+import { AvanceDto } from './dto/avance.dto';
+import { UsuarioActual } from '../auth/decorators/usuario-actual.decorator';
+import type { UsuarioSesion } from '../auth/decorators/usuario-actual.decorator';
 
 @Controller('reportes')
 export class ReportesController {
@@ -16,5 +19,11 @@ export class ReportesController {
     @Get('estadisticos/exportar')
     exportarEstadisticos(@Query() filtros: ExportarEstadisticosDto) {
         return this.reportesService.exportarEstadisticos(filtros.formato, filtros.periodos);
+    }
+
+    @Roles(RolUsuario.tecnicoDae)
+    @Get('avance')
+    avance(@Query() filtros: AvanceDto, @UsuarioActual() usuario: UsuarioSesion) {
+        return this.reportesService.avance(usuario.id, filtros.centroId);
     }
 }
