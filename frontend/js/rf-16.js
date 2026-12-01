@@ -1,5 +1,6 @@
 // RF-16: el Supervisor genera el reporte consolidado de su zona y lo exporta a PDF o Excel.
 const NOMBRES_ESTADO = {
+    sin_iniciar: 'Sin iniciar',
     borrador: 'Borrador',
     enviado: 'Enviado',
     con_observaciones: 'Con observaciones',
@@ -13,54 +14,12 @@ const NOMBRES_GRUPO = {
     pendiente: 'Pendiente'
 };
 
-//  Datos simulados 
-
-// La zona que tiene asignada el Supervisor que inició sesión
-const ZONA_SUPERVISOR = 'Limón';
-
-// Una zona que NO es del Supervisor (sirve para ver el 403 en el botón de demostración)
-const ZONA_AJENA = 'San José';
-
-function crearCenso(numero, nombre, estado) {
-    return {
-        nombre,
-        codigo: 'CE-' + String(numero).padStart(3, '0'),
-        estado
-    };
-}
-
-// Los mismos 13 centros de la zona que usa RF-15, así los números coinciden entre pantallas
-const PERIODOS = {
-    'censo-2026': {
-        nombre: 'Censo Educativo 2026',
-        censos: [
-            crearCenso(1, 'CTP Guápiles', 'enviado'),
-            crearCenso(2, 'Liceo de Siquirres', 'aprobado'),
-            crearCenso(3, 'Escuela Central de Limón', 'borrador'),
-            crearCenso(4, 'Liceo de Guácimo', 'con_observaciones'),
-            crearCenso(5, 'Colegio Técnico de Talamanca', 'aprobado'),
-            crearCenso(6, 'Escuela Cieneguita', 'enviado'),
-            crearCenso(7, 'Liceo de Cariari', 'rechazado'),
-            crearCenso(8, 'Escuela Matina', 'borrador'),
-            crearCenso(9, 'Escuela Valle La Estrella', 'aprobado'),
-            crearCenso(10, 'Liceo de Bribrí', 'enviado'),
-            crearCenso(11, 'Colegio Nuestra Señora de Limón', 'aprobado'),
-            crearCenso(12, 'CTP de Pococí', 'enviado'),
-            crearCenso(13, 'Escuela Bataan', 'borrador')
-        ]
-    },
-    // Período sin censos: sirve para ver el mensaje de "sin datos"
-    'censo-2025': {
-        nombre: 'Censo Educativo 2025',
-        censos: []
-    }
-};
-
-//  Elementos de la página 
+//  Elementos de la página
 
 const formularioReporte = document.getElementById('formulario-reporte');
 const selectZona = document.getElementById('zona');
 const selectPeriodo = document.getElementById('periodo');
+const botonGenerar = document.getElementById('btn-generar');
 const avisoAcceso = document.getElementById('aviso-acceso');
 const seccionResultados = document.getElementById('resultados');
 const contenidoResultados = document.getElementById('contenido-resultados');
@@ -70,23 +29,20 @@ const tbodyDetalle = document.getElementById('tbody-detalle');
 const botonPdf = document.getElementById('btn-descargar-pdf');
 const botonExcel = document.getElementById('btn-descargar-excel');
 
-// El último reporte generado: es el que se exporta
-let reporteActual = null;
+//  Cálculos del reporte
 
-//  Cálculos del reporte 
-
-// Agrupa los 5 estados de la base de datos en las 3 categorías de los prototipos.
-// OJO: este mapeo debe coincidir con el de RF-07, RF-09 y RF-15.
+// Agrupa los estados en las 3 categorías de la ERS (igual que RF-07, RF-09 y RF-15)
 function agruparEstado(estado) {
     if (estado === 'aprobado') {return 'completado';}
     if (estado === 'enviado' || estado === 'con_observaciones') {return 'en_proceso';}
-    return 'pendiente'; // borrador y rechazado
+    return 'pendiente'; // borrador, rechazado y sin_iniciar
 }
 
-function calcularResumen(censos) {
-    const resumen = { total: censos.length, completado: 0, en_proceso: 0, pendiente: 0, porcentaje: 0 };
-    censos.forEach((censo) => {
-        resumen[agruparEstado(censo.estado)] += 1;
+// El backend envía la cantidad por cada estado: aquí se suman por categoría
+function calcularResumen(periodo) {
+    const resumen = { total: periodo.total, completado: 0, en_proceso: 0, pendiente: 0, porcentaje: 0 };
+    periodo.estados.forEach(({ estado, cantidad }) => {
+        resumen[agruparEstado(estado)] += cantidad;
     });
     if (resumen.total > 0) {
         resumen.porcentaje = Math.round((resumen.completado / resumen.total) * 100);
@@ -94,11 +50,7 @@ function calcularResumen(censos) {
     return resumen;
 }
 
-//  Utilidades de presentación 
-
-function formatearFechaHora(fecha) {
-    return fecha.toLocaleString('es-CR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-}
+//  Utilidades de presentación
 
 function crearBadgeEstado(estado) {
     const badge = document.createElement('span');
@@ -120,7 +72,12 @@ function mostrarToast(texto) {
     bootstrap.Toast.getOrCreateInstance(toast).show();
 }
 
-// Misma convención que rf-01.js: el error de un campo con id "x" va en "error-x"
+function mostrarError(texto) {
+    avisoAcceso.textContent = texto;
+    avisoAcceso.hidden = false;
+}
+
+// El error de un campo con id "x" va en "error-x"
 function resaltarError(campo, mensaje) {
     campo.classList.remove('is-valid');
     campo.classList.add('is-invalid');
@@ -133,26 +90,40 @@ function resaltarExito(campo) {
     document.getElementById('error-' + campo.id).textContent = '';
 }
 
-//  Validación (devuelve '' si todo está bien) 
+//  Validación (devuelve '' si todo está bien)
 
 function validarPeriodo(valor) {
-    if (valor === '') {return 'Seleccione el período del censo. Ejemplo: Censo Educativo 2026';}
+    if (valor === '') {return 'Seleccione el período del censo.';}
     return '';
 }
 
-//  Dibujar el reporte 
+//  Filtros
 
-function ocultarResultados() {
-    seccionResultados.hidden = true;
-    reporteActual = null;
+// Los períodos vienen del más reciente al más antiguo
+function cargarFiltroPeriodos(periodos) {
+    const anterior = selectPeriodo.value;
+    selectPeriodo.replaceChildren(
+        new Option('Seleccione un período', ''),
+        ...periodos.map(({ periodo }) => new Option(periodo, periodo))
+    );
+    if (periodos.some(({ periodo }) => periodo === anterior)) {selectPeriodo.value = anterior;}
 }
 
-function dibujarReporte(reporte) {
-    const resumen = reporte.resumen;
+// El nombre de la zona viene en los centros; la zona no se puede cambiar
+function mostrarZona(centros) {
+    const zona = centros[0]?.zonaId;
+    const texto = zona ? `${zona.nombre} (${zona.region})` : 'Zona sin centros asignados';
+    selectZona.replaceChildren(new Option(texto));
+}
+
+//  Dibujar el reporte
+
+function dibujarReporte(periodo) {
+    const resumen = calcularResumen(periodo);
     const hayDatos = resumen.total > 0;
 
     document.getElementById('datos-reporte').textContent =
-        `Zona: ${reporte.zona} · Período: ${reporte.periodo} · Generado el ${formatearFechaHora(reporte.fecha)}`;
+        `Zona: ${selectZona.value} · Período: ${periodo.periodo} · Generado el ${FormularioCensal.formatearFecha(new Date())}`;
 
     avisoSinDatos.hidden = hayDatos;
     contenidoResultados.hidden = !hayDatos;
@@ -168,92 +139,73 @@ function dibujarReporte(reporte) {
     actualizarBarraProgreso(document.getElementById('progreso-reporte'), document.getElementById('barra-reporte'), resumen.porcentaje);
 
     tbodyDetalle.replaceChildren();
-    reporte.censos.forEach((censo) => {
+    periodo.centros.forEach((centro) => {
         const copia = document.getElementById('plantilla-fila-detalle').content.cloneNode(true);
-        copia.querySelector('.fila-nombre').textContent = censo.nombre;
-        copia.querySelector('.fila-codigo').textContent = censo.codigo;
-        copia.querySelector('.fila-estado').appendChild(crearBadgeEstado(censo.estado));
+        copia.querySelector('.fila-nombre').textContent = centro.centro;
+        copia.querySelector('.fila-codigo').textContent = centro.codigo;
+        copia.querySelector('.fila-categoria').textContent = NOMBRES_GRUPO[agruparEstado(centro.estado)];
+        copia.querySelector('.fila-estado').appendChild(crearBadgeEstado(centro.estado));
         tbodyDetalle.appendChild(copia);
     });
 
     seccionResultados.hidden = false;
 }
 
-function generarReporte(zona, periodoId) {
+// Pide datos actualizados. No se envía zonaId: el backend usa la zona del usuario
+async function generarReporte() {
+    botonGenerar.disabled = true;
     avisoAcceso.hidden = true;
+    try {
+        const elegido = selectPeriodo.value;
+        const reporte = await FormularioCensal.consultar('/reportes/zona');
+        cargarFiltroPeriodos(reporte.periodos);
 
-    // 403: el Supervisor pidió una zona que no es la suya. No se muestra ningún dato.
-    if (zona !== ZONA_SUPERVISOR) {
-        ocultarResultados();
-        avisoAcceso.textContent = 'Acceso no permitido (403). Solo puede generar reportes de la zona que tiene asignada.';
-        avisoAcceso.hidden = false;
-        return;
+        const periodo = reporte.periodos.find((p) => p.periodo === elegido);
+        if (!periodo) {
+            seccionResultados.hidden = true;
+            mostrarError('El período elegido ya no está disponible.');
+            return;
+        }
+        dibujarReporte(periodo);
+    } catch (error) {
+        seccionResultados.hidden = true;
+        mostrarError(error.message);
+    } finally {
+        botonGenerar.disabled = false;
     }
-
-    const periodo = PERIODOS[periodoId];
-    reporteActual = {
-        zona,
-        periodo: periodo.nombre,
-        fecha: new Date(),
-        resumen: calcularResumen(periodo.censos),
-        censos: periodo.censos
-    };
-    dibujarReporte(reporteActual);
 }
 
-//  Exportar 
+//  Exportar
 
-// Un campo de CSV se encierra entre comillas si trae ; comillas o saltos de línea
-function campoCsv(valor) {
-    const texto = String(valor);
-    if (/[;"\n]/.test(texto)) {return '"' + texto.replace(/"/g, '""') + '"';}
-    return texto;
+// El backend genera el archivo; se pide con el token y se descarga como blob
+async function descargarReporte(formato) {
+    botonPdf.disabled = true;
+    botonExcel.disabled = true;
+    avisoAcceso.hidden = true;
+    try {
+        const respuesta = await Sesion.pedir(`/reportes/zona/exportar?formato=${formato}`);
+        if (!respuesta.ok) {
+            const error = await respuesta.json();
+            mostrarError([error.message].flat().join('. '));
+            return;
+        }
+        const url = URL.createObjectURL(await respuesta.blob());
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = `reporte-de-zona.${formato}`;
+        enlace.click();
+        URL.revokeObjectURL(url);
+
+        mostrarToast('Reporte descargado.');
+    } catch (error) {
+        mostrarError('No se pudo descargar el reporte. Intente de nuevo.');
+    } finally {
+        botonPdf.disabled = false;
+        botonExcel.disabled = false;
+    }
 }
 
-function construirCsv(reporte) {
-    const r = reporte.resumen;
-    const filas = [
-        ['Reporte consolidado por zona'],
-        ['Zona', reporte.zona],
-        ['Período', reporte.periodo],
-        ['Generado', formatearFechaHora(reporte.fecha)],
-        [],
-        ['Centros', r.total],
-        ['Completados', r.completado],
-        ['En proceso', r.en_proceso],
-        ['Pendientes', r.pendiente],
-        ['Avance', r.porcentaje + '%'],
-        [],
-        ['Centro', 'Código', 'Estado', 'Categoría']
-    ];
-    reporte.censos.forEach((c) => {
-        filas.push([c.nombre, c.codigo, NOMBRES_ESTADO[c.estado], NOMBRES_GRUPO[agruparEstado(c.estado)]]);
-    });
-    return filas.map((fila) => fila.map(campoCsv).join(';')).join('\r\n');
-}
-
-// "Limón" -> "limon" para usarlo en el nombre del archivo
-function simplificarTexto(texto) {
-    return texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-}
-
-function descargarExcel() {
-    if (reporteActual === null) {return;}
-
-    // El BOM hace que Excel lea bien las tildes
-    const blob = new Blob(['﻿' + construirCsv(reporteActual)], { type: 'text/csv;charset=utf-8' });
-    const enlace = document.createElement('a');
-    enlace.href = URL.createObjectURL(blob);
-    enlace.download = `reporte-zona-${simplificarTexto(reporteActual.zona)}-${reporteActual.fecha.toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(enlace);
-    enlace.click();
-    enlace.remove();
-    URL.revokeObjectURL(enlace.href);
-
-    mostrarToast('Reporte descargado.');
-}
-
-//  Eventos 
+//  Eventos
 
 formularioReporte.addEventListener('submit', (evento) => {
     evento.preventDefault();
@@ -264,16 +216,28 @@ formularioReporte.addEventListener('submit', (evento) => {
         return;
     }
     resaltarExito(selectPeriodo);
-    generarReporte(selectZona.value, selectPeriodo.value);
+    generarReporte();
 });
 
-document.getElementById('btn-demo-otra-zona').addEventListener('click', () => {
-    generarReporte(ZONA_AJENA, selectPeriodo.value);
-});
+botonPdf.addEventListener('click', () => descargarReporte('pdf'));
+botonExcel.addEventListener('click', () => descargarReporte('xlsx'));
 
-// Mientras no exista la exportación del backend, el PDF usa la impresión del navegador
-botonPdf.addEventListener('click', () => {
-    window.print();
-});
+//  Inicio
+async function cargarDatos() {
+    try {
+        const [reporte, centros] = await Promise.all([
+            FormularioCensal.consultar('/reportes/zona'),
+            FormularioCensal.consultar('/supervisor/centros')
+        ]);
+        mostrarZona(centros);
+        cargarFiltroPeriodos(reporte.periodos);
+        botonGenerar.disabled = false;
+        if (reporte.periodos.length === 0) {mostrarError('Todavía no hay períodos censales registrados.');}
+    } catch (error) {
+        // Ejemplo: 404 "No tiene una zona asignada"
+        selectZona.replaceChildren(new Option('No disponible'));
+        mostrarError(error.message);
+    }
+}
 
-botonExcel.addEventListener('click', descargarExcel);
+cargarDatos();
