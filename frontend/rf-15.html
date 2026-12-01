@@ -53,6 +53,15 @@
                 <div class="col-12 col-md-9 col-lg-10">
 
                     <div class="alert alert-danger" role="alert" id="aviso-acceso" hidden></div>
+                    <div class="alert alert-info" role="status" id="aviso-carga">Cargando avance de la zona…</div>
+
+                    <!--Período censal que se está consultando-->
+                    <div class="row g-3 mb-3" id="grupo-periodo" hidden>
+                        <div class="col-12 col-md-6 col-lg-4">
+                            <label for="filtro-periodo" class="form-label">Período censal</label>
+                            <select class="form-select" id="filtro-periodo"></select>
+                        </div>
+                    </div>
 
                     <!--VISTA 1: Inicio (resumen de la zona)-->
                     <section id="vista-inicio" class="vista" hidden>
@@ -127,8 +136,8 @@
                                             <tr>
                                                 <th scope="col">Centro</th>
                                                 <th scope="col">Código</th>
+                                                <th scope="col">Categoría</th>
                                                 <th scope="col">Estado</th>
-                                                <th scope="col">Última actualización</th>
                                             </tr>
                                         </thead>
                                         <tbody id="tbody-centros"></tbody>
@@ -137,9 +146,7 @@
                                 </div>
 
                                 <p class="text-secondary small mt-3 mb-2" id="contador-resultados"></p>
-                                <p class="text-secondary small mb-3">Completado = Aprobado. En proceso = Enviado o Con observaciones. Pendiente = Borrador o Rechazado.</p>
-
-                                <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-demo-otra-zona">Demo: consultar un centro de OTRA zona</button>
+                                <p class="text-secondary small mb-3">Completado = Aprobado. En proceso = Enviado o Con observaciones. Pendiente = Borrador, Rechazado o Sin iniciar.</p>
                             </div>
                         </div>
                     </section>
@@ -149,28 +156,19 @@
         </div>
     </main>
 
-    <!--Mensajes emergentes-->
-    <div class="toast-container position-fixed bottom-0 start-50 translate-middle-x p-3">
-        <div class="toast align-items-center border-0" id="toast-mensaje" role="alert" aria-live="assertive" aria-atomic="true">
-            <div class="d-flex">
-                <div class="toast-body" id="toast-texto"></div>
-                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Cerrar"></button>
-            </div>
-        </div>
-    </div>
-
     <!--Plantilla de una fila de la tabla de centros-->
     <template id="plantilla-centro-zona">
         <tr>
             <td class="centro-nombre"></td>
             <td class="centro-codigo"></td>
+            <td class="centro-categoria"></td>
             <td class="centro-estado"></td>
-            <td class="centro-fecha"></td>
         </tr>
     </template>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
 
+    <script src="js/formulario-censal.js"></script>
     <script src="js/rf-15.js"></script>
 
 </body>
