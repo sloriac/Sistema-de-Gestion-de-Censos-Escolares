@@ -9,29 +9,19 @@ import type { UsuarioSesion } from '../auth/decorators/usuario-actual.decorator'
 @Roles(RolUsuario.tecnicoDae)
 @Controller()
 export class InconsistenciasController {
-  constructor(
-    private readonly inconsistenciasService: InconsistenciasService,
-  ) {}
+  constructor(private readonly inconsistenciasService: InconsistenciasService) {}
 
   @Post('censos-centro/:id/inconsistencias')
-  crear(
-    @Param('id') id: string,
-    @UsuarioActual() usuario: UsuarioSesion,
-    @Body() dto: CrearInconsistenciasDto,
-  ) {return this.inconsistenciasService.crear(id, usuario.id, dto);}
+  crear(@Param('id') id: string, @Body() dto: CrearInconsistenciasDto, @UsuarioActual() usuario: UsuarioSesion) {
+    return this.inconsistenciasService.crear(id, dto, usuario);
+  }
 
   @Get('censos-centro/:id/inconsistencias')
-  listarPorCenso(@Param('id') id: string) {
-    return this.inconsistenciasService.listarPorCenso(id);
-  }
+  listarPorCenso(@Param('id') id: string, @UsuarioActual() usuario: UsuarioSesion) {return this.inconsistenciasService.listarPorCenso(id, usuario);}
 
   @Patch('inconsistencias/:id')
-  marcarCorregida(@Param('id') id: string) {
-    return this.inconsistenciasService.marcarCorregida(id);
-  }
+  marcarCorregida(@Param('id') id: string, @UsuarioActual() usuario: UsuarioSesion) {return this.inconsistenciasService.marcarCorregida(id, usuario);}
 
   @Post('censos-centro/:id/inconsistencias/devolver-con-observaciones')
-  devolver(@Param('id') id: string) {
-    return this.inconsistenciasService.devolver(id);
-  }
+  devolver(@Param('id') id: string, @UsuarioActual() usuario: UsuarioSesion) {return this.inconsistenciasService.devolver(id, usuario);}
 }
