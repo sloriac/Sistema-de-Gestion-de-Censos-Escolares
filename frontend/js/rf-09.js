@@ -1,7 +1,7 @@
 // RF-09: el Técnico DAE genera un reporte de avance de los centros que tiene a cargo.
 
-
 const NOMBRES_ESTADO = {
+    sin_iniciar: 'Sin iniciar',
     borrador: 'Borrador',
     enviado: 'Enviado',
     con_observaciones: 'Con observaciones',
@@ -9,58 +9,39 @@ const NOMBRES_ESTADO = {
     rechazado: 'Rechazado'
 };
 
-//  Datos simulados 
+const NOMBRES_GRUPO = {
+    completado: 'Completado',
+    en_proceso: 'En proceso',
+    pendiente: 'Pendiente'
+};
 
-function crearCenso(numero, nombre, estado, observaciones) {
-    return {
-        id: 'ce-' + numero,
-        nombre,
-        codigo: 'CE-' + String(numero).padStart(3, '0'),
-        estado,
-        observaciones: observaciones || []
-    };
-}
+// Última respuesta de GET /reportes/avance
+let filasReporte = [];
 
-// Centros asignados al Técnico
-const centrosAsignados = [
-    crearCenso(1, 'CTP Guápiles', 'enviado'),
-    crearCenso(2, 'Liceo de Siquirres', 'aprobado'),
-    crearCenso(3, 'Escuela Central de Limón', 'borrador'),
-    crearCenso(4, 'Liceo de Guácimo', 'con_observaciones', ['Favor verificar la cantidad reportada.']),
-    crearCenso(5, 'Colegio Técnico de Talamanca', 'aprobado'),
-    crearCenso(6, 'Escuela Cieneguita', 'enviado'),
-    crearCenso(7, 'Liceo de Cariari', 'rechazado', ['Falta agregar la información de matrícula.']),
-    crearCenso(8, 'Escuela Matina', 'borrador'),
-    crearCenso(9, 'Escuela Valle La Estrella', 'aprobado'),
-    crearCenso(10, 'Liceo de Bribrí', 'enviado')
-];
-
-// Un centro que NO es de este Técnico (sirve para ver el 403 en el botón de demostración)
-const CENTRO_NO_ASIGNADO = 'ce-12';
-
-//  Elementos de la página 
+//  Elementos de la página
 
 const formularioFiltros = document.getElementById('formulario-filtros');
+const selectPeriodo = document.getElementById('filtro-periodo');
 const selectCentro = document.getElementById('filtro-centro');
 const selectEstado = document.getElementById('filtro-estado');
+const botonGenerar = document.getElementById('btn-generar');
 const avisoAcceso = document.getElementById('aviso-acceso');
 const seccionResultados = document.getElementById('resultados');
 const tbodyReporte = document.getElementById('tbody-reporte');
 
-//  Cálculos del reporte 
+//  Cálculos del reporte
 
-// Agrupa los 5 estados de la base de datos en las 3 categorías de los prototipos.
-// OJO: este mapeo debe coincidir con el de RF-07.
+// Agrupa los estados en las 3 categorías de la ERS (igual que RF-07, RF-15 y RF-16)
 function agruparEstado(estado) {
     if (estado === 'aprobado') {return 'completado';}
     if (estado === 'enviado' || estado === 'con_observaciones') {return 'en_proceso';}
-    return 'pendiente'; // borrador y rechazado
+    return 'pendiente'; // borrador, rechazado y sin_iniciar
 }
 
-function calcularResumen(censos) {
-    const resumen = { total: censos.length, completado: 0, en_proceso: 0, pendiente: 0, porcentaje: 0 };
-    censos.forEach((censo) => {
-        resumen[agruparEstado(censo.estado)] += 1;
+function calcularResumen(filas) {
+    const resumen = { total: filas.length, completado: 0, en_proceso: 0, pendiente: 0, porcentaje: 0 };
+    filas.forEach((fila) => {
+        resumen[agruparEstado(fila.estado)] += 1;
     });
     if (resumen.total > 0) {
         resumen.porcentaje = Math.round((resumen.completado / resumen.total) * 100);
@@ -68,16 +49,12 @@ function calcularResumen(censos) {
     return resumen;
 }
 
-function filtrarPorGrupo(censos, estado) {
-    if (estado === 'todos') {return censos;}
-    return censos.filter((c) => agruparEstado(c.estado) === estado);
+function filtrarPorGrupo(filas, grupo) {
+    if (grupo === 'todos') {return filas;}
+    return filas.filter((fila) => agruparEstado(fila.estado) === grupo);
 }
 
-// Utilidades de presentación 
-
-function formatearFechaHora(iso) {
-    return new Date(iso).toLocaleString('es-CR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-}
+// Utilidades de presentación
 
 function crearBadgeEstado(estado) {
     const badge = document.createElement('span');
@@ -86,35 +63,64 @@ function crearBadgeEstado(estado) {
     return badge;
 }
 
-function crearOpcion(valor, texto) {
-    const opcion = document.createElement('option');
-    opcion.value = valor;
-    opcion.textContent = texto;
-    return opcion;
-}
-
 function actualizarBarraProgreso(contenedor, barra, porcentaje) {
     barra.style.width = porcentaje + '%';
     barra.textContent = porcentaje + '%';
     contenedor.setAttribute('aria-valuenow', String(porcentaje));
 }
 
-// Última observación del Técnico sobre el censo
-function textoUltimaObservacion(censo) {
-    if (censo.observaciones.length === 0) {return 'Sin observaciones';}
-    return censo.observaciones[censo.observaciones.length - 1];
+// Última observación del Técnico: el último elemento de la lista
+function textoUltimaObservacion(fila) {
+    return fila.observaciones.at(-1) ?? 'Sin observaciones';
 }
 
-//  Dibujar el reporte 
+// Inconsistencias que el Director aún no tiene corregidas (RF-08)
+function crearListaInconsistencias(fila) {
+    const pendientes = fila.inconsistencias.filter((i) => i.estado === 'pendiente');
+    if (pendientes.length === 0) {return document.createTextNode('Ninguna');}
 
-// El selector se llena solo con los centros asignados al Técnico
-function cargarFiltroCentros() {
-    centrosAsignados.forEach((censo) => {
-        selectCentro.appendChild(crearOpcion(censo.id, `${censo.nombre} (${censo.codigo})`));
+    const lista = document.createElement('ul');
+    lista.className = 'ps-3 mb-0';
+    pendientes.forEach(({ campo, descripcion }) => {
+        const elemento = document.createElement('li');
+        elemento.textContent = `${campo}: ${descripcion}`;
+        lista.appendChild(elemento);
     });
+    return lista;
 }
 
-function dibujarReporte(resumen, centros) {
+function mostrarError(texto) {
+    seccionResultados.hidden = true;
+    avisoAcceso.textContent = texto;
+    avisoAcceso.hidden = false;
+}
+
+//  Filtros
+
+// Llena un selector conservando la opción elegida
+function llenarSelector(selector, opciones) {
+    const anterior = selector.value;
+    selector.replaceChildren(...opciones);
+    if (opciones.some((opcion) => opcion.value === anterior)) {selector.value = anterior;}
+}
+
+// Las opciones salen del reporte: solo trae los centros asignados al Técnico
+function cargarFiltros() {
+    // Vienen del período más reciente al más antiguo
+    const periodos = [...new Set(filasReporte.map((fila) => fila.periodo))];
+    llenarSelector(selectPeriodo, periodos.map((periodo) => new Option(periodo, periodo)));
+
+    // El reporte no trae el id del centro: se identifica por su código
+    const centros = new Map(filasReporte.map((fila) => [fila.codigo, fila.centro]));
+    llenarSelector(selectCentro, [
+        new Option('Todos mis centros', 'todos'),
+        ...[...centros].map(([codigo, nombre]) => new Option(`${nombre} (${codigo})`, codigo))
+    ]);
+}
+
+//  Dibujar el reporte
+
+function dibujarReporte(resumen, filas) {
     document.getElementById('resumen-total').textContent = resumen.total;
     document.getElementById('resumen-completado').textContent = resumen.completado;
     document.getElementById('resumen-en-proceso').textContent = resumen.en_proceso;
@@ -122,56 +128,80 @@ function dibujarReporte(resumen, centros) {
     actualizarBarraProgreso(document.getElementById('progreso-reporte'), document.getElementById('barra-reporte'), resumen.porcentaje);
 
     tbodyReporte.replaceChildren();
-    document.getElementById('sin-resultados').hidden = centros.length > 0;
+    document.getElementById('sin-resultados').hidden = filas.length > 0;
 
-    centros.forEach((censo) => {
+    filas.forEach((fila) => {
         const copia = document.getElementById('plantilla-fila-reporte').content.cloneNode(true);
-        copia.querySelector('.fila-nombre').textContent = censo.nombre;
-        copia.querySelector('.fila-codigo').textContent = censo.codigo;
-        copia.querySelector('.fila-estado').appendChild(crearBadgeEstado(censo.estado));
-        copia.querySelector('.fila-observacion').textContent = textoUltimaObservacion(censo);
+        copia.querySelector('.fila-nombre').textContent = fila.centro;
+        copia.querySelector('.fila-codigo').textContent = fila.codigo;
+        copia.querySelector('.fila-categoria').textContent = NOMBRES_GRUPO[agruparEstado(fila.estado)];
+        copia.querySelector('.fila-estado').appendChild(crearBadgeEstado(fila.estado));
+        copia.querySelector('.fila-observacion').textContent = textoUltimaObservacion(fila);
+        copia.querySelector('.fila-inconsistencias').appendChild(crearListaInconsistencias(fila));
         tbodyReporte.appendChild(copia);
     });
 
-    document.getElementById('fecha-generacion').textContent = 'Reporte generado el ' + formatearFechaHora(new Date().toISOString());
+    // Se imprime en el PDF, donde los filtros no aparecen
+    document.getElementById('datos-reporte').textContent =
+        `Período: ${selectPeriodo.value} · Centro: ${selectCentro.selectedOptions[0].text} · ` +
+        `Estado: ${selectEstado.selectedOptions[0].text} · Generado el ${FormularioCensal.formatearFecha(new Date())}`;
     seccionResultados.hidden = false;
 }
 
 // El resumen cuenta los centros elegidos; la tabla además respeta el filtro de estado
-function generarReporte(centroId, estado) {
-    avisoAcceso.hidden = true;
-
-    let censos = centrosAsignados;
-    if (centroId !== 'todos') {
-        censos = centrosAsignados.filter((c) => c.id === centroId);
-
-        // 403: el centro no es de este Técnico. No se muestra ningún dato del reporte.
-        if (censos.length === 0) {
-            seccionResultados.hidden = true;
-            avisoAcceso.textContent = 'Acceso no permitido (403). El centro educativo solicitado no existe o no está asignado a usted.';
-            avisoAcceso.hidden = false;
-            return;
-        }
+function mostrarReporteFiltrado() {
+    if (selectPeriodo.value === '') {
+        mostrarError('No tiene centros asignados o no hay períodos censales.');
+        return;
     }
-    dibujarReporte(calcularResumen(censos), filtrarPorGrupo(censos, estado));
+
+    // Filtrar por período evita mezclar o contar dos veces un centro
+    let filas = filasReporte.filter((fila) => fila.periodo === selectPeriodo.value);
+    if (selectCentro.value !== 'todos') {
+        filas = filas.filter((fila) => fila.codigo === selectCentro.value);
+    }
+
+    // Un centro que no viene en el reporte no está asignado: no se muestra nada
+    if (filas.length === 0) {
+        mostrarError('El centro educativo solicitado no está asignado a usted.');
+        return;
+    }
+    dibujarReporte(calcularResumen(filas), filtrarPorGrupo(filas, selectEstado.value));
 }
 
-//  Eventos 
+// Pide datos actualizados y genera el reporte
+async function generarReporte() {
+    botonGenerar.disabled = true;
+    avisoAcceso.hidden = true;
+    try {
+        const centroElegido = selectCentro.value;
+        filasReporte = await FormularioCensal.consultar('/reportes/avance');
+        cargarFiltros();
+
+        // Si el centro elegido ya no viene, no se cambia en silencio a "Todos"
+        if (centroElegido && centroElegido !== selectCentro.value) {
+            mostrarError('El centro educativo solicitado ya no está asignado a usted.');
+            return;
+        }
+        mostrarReporteFiltrado();
+    } catch (error) {
+        mostrarError(error.message);
+    } finally {
+        botonGenerar.disabled = false;
+    }
+}
+
+//  Eventos
 
 formularioFiltros.addEventListener('submit', (evento) => {
     evento.preventDefault();
-    generarReporte(selectCentro.value, selectEstado.value);
+    generarReporte();
 });
 
-document.getElementById('btn-demo-no-asignado').addEventListener('click', () => {
-    generarReporte(CENTRO_NO_ASIGNADO, 'todos');
-});
-
-// Mientras no exista la exportación del backend se usa la impresión del navegador
+// El RF-09 no tiene exportación en el backend: se usa la impresión del navegador
 document.getElementById('btn-descargar-pdf').addEventListener('click', () => {
     window.print();
 });
 
-//  Inicio 
-cargarFiltroCentros();
-generarReporte('todos', 'todos');
+//  Inicio
+generarReporte();
