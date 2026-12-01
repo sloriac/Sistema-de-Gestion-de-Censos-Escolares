@@ -4,6 +4,7 @@ import { RolUsuario } from '../usuarios/schemas/usuarios.schema';
 import { ReportesService } from './reportes.service';
 import { EstadisticosDto, ExportarEstadisticosDto } from './dto/estadisticos.dto';
 import { AvanceDto } from './dto/avance.dto';
+import { ExportarZonaDto, ZonaDto } from './dto/zona.dto';
 import { UsuarioActual } from '../auth/decorators/usuario-actual.decorator';
 import type { UsuarioSesion } from '../auth/decorators/usuario-actual.decorator';
 
@@ -25,5 +26,17 @@ export class ReportesController {
     @Get('avance')
     avance(@Query() filtros: AvanceDto, @UsuarioActual() usuario: UsuarioSesion) {
         return this.reportesService.avance(usuario.id, filtros.centroId);
+    }
+
+    @Roles(RolUsuario.supervisor)
+    @Get('zona')
+    zona(@Query() filtros: ZonaDto, @UsuarioActual() usuario: UsuarioSesion) {
+        return this.reportesService.zona(usuario.id, filtros.zonaId);
+    }
+
+    @Roles(RolUsuario.supervisor)
+    @Get('zona/exportar')
+    exportarZona(@Query() filtros: ExportarZonaDto, @UsuarioActual() usuario: UsuarioSesion) {
+        return this.reportesService.exportarZona(usuario.id, filtros.formato, filtros.zonaId);
     }
 }
