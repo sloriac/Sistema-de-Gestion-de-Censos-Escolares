@@ -5,10 +5,16 @@ import { ActualizarCensosDto } from './dto/actualizar-censos.dto';
 import { EstadoCensosDto } from './dto/estado-censos.dto';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RolUsuario } from '../usuarios/schemas/usuarios.schema';
+import { DirectorService } from '../censos-centro/director.service';
+import { UsuarioActual } from '../auth/decorators/usuario-actual.decorator';
+import type { UsuarioSesion } from '../auth/decorators/usuario-actual.decorator';
 
 @Controller('censos')
 export class CensosController {
-  constructor(private readonly censosService: CensosService) {}
+  constructor(
+    private readonly censosService: CensosService,
+    private readonly directorService: DirectorService,
+  ) {}
 
   @Roles(RolUsuario.jefaturaDae)
   @Post()
@@ -25,6 +31,9 @@ export class CensosController {
   @Roles(RolUsuario.jefaturaDae)
   @Get(':id/centros')
   estadoPorCentro(@Param('id') id: string) {return this.censosService.estadoPorCentro(id);}
+  @Roles(RolUsuario.director)
+  @Get('vigente')
+  vigente(@UsuarioActual() usuario: UsuarioSesion) {return this.directorService.vigente(usuario);}
   @Get(':id')
   buscarPorId(@Param('id') id: string) {return this.censosService.buscarPorId(id)}
   @Roles(RolUsuario.jefaturaDae)
