@@ -154,24 +154,7 @@ body {
     padding: 0.5rem 0.875rem;
 }
 
-.alerta-rechazo {
-    border-left: 4px solid var(--con-observaciones);
-    background-color: #FFF4E5;
-    border-radius: var(--radio-borde);
-    padding: 0.625rem 0.875rem;
-    font-size: 0.875rem;
-}
-
-.notificacion-enviada {
+.observacion-enviada {
     border-left: 4px solid var(--color-error);
     background-color: #FDECEC;
 }
-
-/* ===== Modal ver censo ===== */
-.seccion-completa {
-    color: var(--color-exito);
-    font-weight: 600;
-}
-
-.seccion-pendiente {
-    color: var(--text
