@@ -4,11 +4,19 @@ import { isValidObjectId, Model } from 'mongoose';
 import { CensosCentro, CensosCentroDocument } from './schemas/censos-centro.schema';
 import { CrearCensosCentroDto } from './dto/crear-censos-centro.dto';
 import { ActualizarCensosCentroDto } from './dto/actualizar-censos-centro.dto';
+import { AccesoService } from '../common/acceso.service';
+import type { UsuarioSesion } from '../auth/decorators/usuario-actual.decorator';
 
 @Injectable()
 export class CensosCentroService {
     //Inyeccion del modelo
-    constructor(@InjectModel(CensosCentro.name) private readonly censosCentroModel: Model<CensosCentroDocument>) {}
+    constructor(
+        @InjectModel(CensosCentro.name) private readonly censosCentroModel: Model<CensosCentroDocument>,
+        private readonly acceso: AccesoService,
+    ) {}
+
+    // RF-12: recupera el censo solo si el usuario tiene acceso al centro
+    async buscarPermitido(id: string, usuario: UsuarioSesion) {return this.acceso.registroPermitido(id, usuario);}
     
     //Metodos CRUD
     
@@ -21,13 +29,6 @@ export class CensosCentroService {
 
     //R - READ - todos
     async listar() {return this.censosCentroModel.find();}
-    //R - READ - uno
-    async buscarPorId(id: string) {
-        this.validarId(id);
-        const censoCentro = await this.censosCentroModel.findById(id);
-        if (!censoCentro) throw new NotFoundException('El censo del centro no existe');
-        return censoCentro;
-    }
     //U - UPDATE
     async actualizar(id: string, dto: ActualizarCensosCentroDto) {
         this.validarId(id);
