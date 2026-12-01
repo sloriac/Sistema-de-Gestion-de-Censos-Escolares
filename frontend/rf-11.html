@@ -51,14 +51,14 @@
 
         <p>Complete la información solicitada para el período censal vigente.</p>
 
-        <div id="estado-periodo" class="alert alert-success">
-            Período censal activo. Puede completar el formulario.
+        <div id="estado-periodo" class="alert alert-info">
+            Cargando el formulario censal...
         </div>
 
         <div id="mensaje" class="alert d-none" role="alert"></div>
         <div id="estado-borrador" class="alert alert-info d-none" role="status"></div>
 
-        <form id="formulario-censal" novalidate>
+        <form id="formulario-censal" class="d-none" novalidate>
 
             <div class="card mb-4">
 
@@ -76,7 +76,6 @@
                         <input type="text"
                                class="form-control"
                                id="nombre-centro"
-                               value="Centro educativo de ejemplo"
                                readonly>
                     </div>
 
@@ -88,7 +87,6 @@
                         <input type="text"
                                class="form-control"
                                id="codigo-centro"
-                               value="0000"
                                readonly>
                     </div>
 
@@ -100,7 +98,6 @@
                         <input type="text"
                                class="form-control"
                                id="oferta-educativa"
-                               value="Primaria"
                                readonly>
                     </div>
 
@@ -111,66 +108,8 @@
                 </div>
             </div>
 
-            <div class="card mb-4">
-
-                <div class="card-header">
-                    Información de matrícula
-                </div>
-
-                <div class="card-body">
-
-                    <p class="texto-ayuda">
-                        Campos provisionales de demostración. Deben confirmarse
-                        con los campos oficiales del formulario censal.
-                    </p>
-
-                    <div class="mb-3">
-                        <label for="cantidad-estudiantes" class="form-label">
-                            Cantidad de estudiantes
-                        </label>
-
-                        <input type="number"
-                               class="form-control"
-                               id="cantidad-estudiantes"
-                               min="0"
-                               step="1"
-                               required>
-
-                        <div class="invalid-feedback">
-                            Ingrese una cantidad de estudiantes igual o mayor que cero.
-                        </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="cantidad-secciones" class="form-label">
-                            Cantidad de secciones
-                        </label>
-
-                        <input type="number"
-                               class="form-control"
-                               id="cantidad-secciones"
-                               min="0"
-                               step="1"
-                               required>
-
-                        <div class="invalid-feedback">
-                            Ingrese una cantidad de secciones igual o mayor que cero.
-                        </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="observaciones" class="form-label">
-                            Observaciones
-                        </label>
-
-                        <textarea class="form-control"
-                                  id="observaciones"
-                                  rows="3"
-                                  placeholder="Escriba alguna observación si corresponde."></textarea>
-                    </div>
-
-                </div>
-            </div>
+            <!--Secciones y campos del formulario aprobado-->
+            <div id="secciones"></div>
 
             <div class="d-flex flex-wrap gap-2">
 
@@ -188,6 +127,27 @@
 
     </main>
 
+    <!--Confirmación del envío definitivo-->
+    <div class="modal fade" id="modal-confirmacion" tabindex="-1" aria-labelledby="titulo-confirmacion" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="titulo-confirmacion">Enviar formulario</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    Después del envío no podrá modificar las respuestas. ¿Desea enviar el censo?
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" id="btn-confirmar">Enviar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+    <script src="js/formulario-censal.js"></script>
     <script src="js/rf-11.js"></script>
 
 </body>
