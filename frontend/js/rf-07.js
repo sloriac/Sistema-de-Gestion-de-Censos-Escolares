@@ -1,513 +1,412 @@
-// ---------- Constantes ----------
-const CLAVE_CENSOS = "sicen_rf07_censos";
-const CLAVE_NOTIFICACIONES = "sicen_rf07_notificaciones";
-
-const ESTADOS = {
-    pendiente: "Pendiente",
-    en_proceso: "En proceso",
-    completado: "Completado"
-};
-
-// Clase CSS (rf-07.css) de cada estado
-const CLASE_ESTADO = {
-    pendiente: "estado-pendiente",
-    en_proceso: "estado-en-proceso",
-    completado: "estado-completado"
-};
-
-const SECCIONES_CENSO = [
-    "Datos generales",
-    "Infraestructura",
-    "Matrícula",
-    "Personal docente",
-    "Servicios y equipamiento"
-];
+// RF-07: el Técnico DAE aprueba, rechaza y da seguimiento a los censos de sus centros.
 
 const MIN_CARACTERES_MOTIVO = 10;
+const VISTAS = ['inicio', 'censos', 'centro', 'reportes'];
 
-// Técnico con sesión iniciada (simulado)
-const TECNICO = { id: 1, nombre: "Técnico de la DAE" };
+// Categorías de la ERS
+const NOMBRES_GRUPO = {
+    pendiente: 'Pendiente',
+    en_proceso: 'En proceso',
+    completado: 'Completado'
+};
 
-// ---------- Datos de prueba ----------
-// 45 centros asignados al técnico (28 completados, 10 en proceso, 7 pendientes)
-// + 3 centros de otro técnico (para probar el criterio de aceptación 3)
-function generarCensos() {
-    const lugares = [
-        "Guápiles", "Pococí", "Siquirres", "Limón", "Matina", "Guácimo", "Cariari", "Río Frío",
-        "Puerto Viejo", "Sarapiquí", "Horquetas", "La Rita", "Roxana", "Batán", "Bribrí", "Cahuita",
-        "Talamanca", "Turrialba", "Cartago", "Paraíso", "Orosi", "Cervantes", "Tres Ríos", "San Pedro",
-        "Curridabat", "Desamparados", "Alajuelita", "Escazú", "Santa Ana", "Heredia", "Barva",
-        "Santo Domingo", "Alajuela", "Grecia", "Naranjo", "Sarchí", "Atenas", "Puntarenas", "Esparza",
-        "Quepos", "Golfito", "San Carlos", "Ciudad Quesada", "Liberia", "Nicoya"
-    ];
-    const tipos = ["CTP", "Escuela", "Liceo", "Colegio"];
-    const nombres = ["Ana", "Luis", "Carmen", "Jorge", "Patricia", "Mario", "Rosa", "Pedro", "Laura", "Diego"];
-    const apellidos = ["Mora", "Vargas", "Rojas", "Soto", "Jiménez", "Quesada", "Araya", "Chaves", "Núñez", "Brenes"];
+// Clase CSS (rf-07.css) de cada categoría
+const CLASE_GRUPO = {
+    pendiente: 'estado-pendiente',
+    en_proceso: 'estado-en-proceso',
+    completado: 'estado-completado'
+};
 
-    // Estados repartidos de forma pseudoaleatoria, pero siempre iguales
-    const estados = [
-        ...Array(28).fill("completado"),
-        ...Array(10).fill("en_proceso"),
-        ...Array(7).fill("pendiente")
-    ];
-    let semilla = 7;
-    const azar = () => {
-        semilla = (semilla * 9301 + 49297) % 233280;
-        return semilla / 233280;
-    };
-    for (let i = estados.length - 1; i > 0; i--) {
-        const j = Math.floor(azar() * (i + 1));
-        [estados[i], estados[j]] = [estados[j], estados[i]];
-    }
-    // El primer centro (CTP Guápiles) queda "En proceso", como en el wireframe
-    const posicion = estados.indexOf("en_proceso");
-    [estados[0], estados[posicion]] = [estados[posicion], estados[0]];
+// Estados reales que entrega el backend
+const NOMBRES_ESTADO = {
+    sin_iniciar: 'Sin iniciar',
+    borrador: 'Borrador',
+    enviado: 'Enviado',
+    con_observaciones: 'Con observaciones',
+    aprobado: 'Aprobado',
+    rechazado: 'Rechazado'
+};
 
-    const lista = lugares.map((lugar, i) => {
-        const estado = estados[i];
-        let progreso = 0;
-        if (estado === "completado") progreso = 100;
-        if (estado === "en_proceso") progreso = 20 + ((i * 17) % 70);
-        if (i === 0) progreso = 65;
-
-        const dia = String(((i * 5) % 27) + 1).padStart(2, "0");
-        return {
-            id: i + 1,
-            codigo: i === 0 ? "1234567890" : String(2000000000 + i * 12345679).slice(0, 10),
-            centro: `${tipos[i % 4]} ${lugar}`,
-            director: `${nombres[i % 10]} ${apellidos[(i * 3) % 10]} ${apellidos[(i * 7) % 10]}`,
-            estado: estado,
-            progreso: progreso,
-            actualizado: i === 0 ? "2026-09-28" : `2026-10-${dia}`,
-            motivoRechazo: "",
-            tecnicoId: TECNICO.id
-        };
-    });
-
-    // Centros que pertenecen a otro técnico
-    [
-        ["Escuela Moravia", "Rosa Camacho Núñez"],
-        ["Liceo Coronado", "Pedro Vega Ulate"],
-        ["Colegio Tilarán", "Laura Brenes Mora"]
-    ].forEach(([centro, director], n) => {
-        lista.push({
-            id: 100 + n,
-            codigo: String(3000000000 + n * 1111111),
-            centro: centro,
-            director: director,
-            estado: "en_proceso",
-            progreso: 55,
-            actualizado: "2026-10-20",
-            motivoRechazo: "",
-            tecnicoId: 2
-        });
-    });
-
-    return lista;
-}
-
-// ---------- Estado de la aplicación ----------
-let censos = [];
-let notificaciones = [];
-let censoActualId = null;   // centro abierto en la vista de detalle
-
-// ---------- Modales y mensajes (Bootstrap) ----------
-// Se obtienen al usarlos, así la página se pinta aunque el script de Bootstrap tarde o falle
-function obtenerModal(id) {
-    return bootstrap.Modal.getOrCreateInstance(document.getElementById(id));
-}
+// ---------- Estado de la pantalla ----------
+let avance = [];            // GET /reportes/avance: todos los centros asignados, por período
+let censos = [];            // GET /tecnico/censos: solo los centros que ya abrieron el censo
+let datosCargados = false;
+let censoActualId = null;   // _id del registro abierto en la vista de detalle
 
 // ---------- Utilidades ----------
 const $ = id => document.getElementById(id);
 
 function normalizarTexto(texto) {
-    return texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    return texto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
-function hoyISO() {
-    return new Date().toLocaleDateString("en-CA"); // AAAA-MM-DD en hora local
+function agruparEstado(estado) {
+    if (estado === 'aprobado') return 'completado';
+    if (estado === 'enviado' || estado === 'con_observaciones') return 'en_proceso';
+    return 'pendiente'; // borrador, rechazado y sin_iniciar
 }
 
-function formatearFecha(iso) {
-    const [anio, mes, dia] = iso.split("-");
-    return `${dia}/${mes}/${anio}`;
+function periodoActivo(periodo) {
+    if (!periodo) return false;
+    const ahora = new Date();
+    return new Date(periodo.fechaApertura) <= ahora && ahora <= new Date(periodo.fechaCierre);
 }
 
-function formatearFechaHora(iso) {
-    return new Date(iso).toLocaleString("es-CR", { dateStyle: "short", timeStyle: "short" });
+// Los modales se obtienen al usarlos
+function obtenerModal(id) {
+    return bootstrap.Modal.getOrCreateInstance($(id));
 }
 
-// tipo: "exito" | "error" | "info"
-function mostrarMensaje(texto, tipo = "info") {
-    if (typeof bootstrap === "undefined") {
-        alert(texto);
-        return;
-    }
-    const toast = $("toast-mensaje");
-    toast.classList.remove("text-bg-success", "text-bg-danger", "text-bg-dark");
-    toast.classList.add({ exito: "text-bg-success", error: "text-bg-danger", info: "text-bg-dark" }[tipo]);
-    $("toast-texto").textContent = texto;
-    bootstrap.Toast.getOrCreateInstance(toast, { delay: 3500 }).show();
+// tipo: "exito" | "error"
+function mostrarToast(texto, tipo) {
+    const toast = $('toast-mensaje');
+    toast.classList.remove('text-bg-success', 'text-bg-danger');
+    toast.classList.add(tipo === 'error' ? 'text-bg-danger' : 'text-bg-success');
+    $('toast-texto').textContent = texto;
+    bootstrap.Toast.getOrCreateInstance(toast, { delay: 6000 }).show();
 }
 
-// ---------- Persistencia ----------
-function guardar() {
-    try {
-        localStorage.setItem(CLAVE_CENSOS, JSON.stringify(censos));
-        localStorage.setItem(CLAVE_NOTIFICACIONES, JSON.stringify(notificaciones));
-    } catch (e) {
-        // Si localStorage no está disponible se trabaja solo en memoria
-    }
+function mostrarAvisoCarga(texto, tipo) {
+    const aviso = $('aviso-carga');
+    aviso.textContent = texto;
+    aviso.className = 'alert alert-' + tipo;
+    aviso.hidden = texto === '';
 }
 
-function cargar() {
-    try {
-        censos = JSON.parse(localStorage.getItem(CLAVE_CENSOS)) || generarCensos();
-        notificaciones = JSON.parse(localStorage.getItem(CLAVE_NOTIFICACIONES)) || [];
-    } catch (e) {
-        censos = generarCensos();
-        notificaciones = [];
-    }
+// ---------- Carga de datos ----------
+async function cargarDatos() {
+    [avance, censos] = await Promise.all([
+        FormularioCensal.consultar('/reportes/avance'),
+        FormularioCensal.consultar('/tecnico/censos')
+    ]);
+    datosCargados = true;
+    llenarPeriodos();
 }
 
-// ---------- Reglas de negocio ----------
+// El reporte ya viene del período más reciente al más antiguo
+function llenarPeriodos() {
+    const selector = $('filtro-periodo');
+    const anterior = selector.value;
+    const periodos = [...new Set(avance.map(fila => fila.periodo))];
 
-// Criterio 3: el centro debe estar asignado al técnico
-function esAsignado(censo) {
-    return censo.tecnicoId === TECNICO.id;
+    selector.replaceChildren(...periodos.map(periodo => new Option(periodo, periodo)));
+    if (periodos.includes(anterior)) selector.value = anterior;
 }
 
-function obtenerCensosAsignados() {
-    return censos.filter(esAsignado);
+function filasDelPeriodo() {
+    return avance.filter(fila => fila.periodo === $('filtro-periodo').value);
 }
 
-// Criterio 3: aprobar -> "Completado" solo si el centro está asignado
-function aprobarCenso(id) {
-    const censo = censos.find(c => c.id === id);
-    if (!censo) {
-        mostrarMensaje("El censo no existe.", "error");
-        return;
-    }
-    if (!esAsignado(censo)) {
-        mostrarMensaje(`No puede aprobar el censo de ${censo.centro}: el centro no está asignado a usted.`, "error");
-        return;
-    }
-    if (censo.estado !== "en_proceso") {
-        mostrarMensaje("Solo se pueden aprobar censos que estén En proceso.", "error");
-        return;
-    }
-
-    censo.estado = "completado";
-    censo.progreso = 100;
-    censo.motivoRechazo = "";
-    censo.actualizado = hoyISO();
-    guardar();
-    navegar();
-    mostrarMensaje(`Censo de ${censo.centro} aprobado. Estado: Completado.`, "exito");
+// Une una fila del reporte con su registro (el que tiene el _id para revisarlo)
+function buscarRegistro(fila) {
+    return censos.find(censo =>
+        censo.censoId?.periodo === fila.periodo && censo.centroEducativoId.codigo === fila.codigo);
 }
 
-// Criterio 2: rechazar -> notificar al director con el motivo
-function rechazarCenso(id, motivo) {
-    const censo = censos.find(c => c.id === id);
-    if (!censo || !esAsignado(censo)) {
-        mostrarMensaje("No puede rechazar un censo de un centro no asignado.", "error");
-        return;
-    }
-    if (censo.estado !== "en_proceso") {
-        mostrarMensaje("Solo se pueden rechazar censos que estén En proceso.", "error");
-        return;
-    }
-
-    // Con solo 3 estados, un censo rechazado sigue "En proceso" para que el director lo corrija
-    censo.motivoRechazo = motivo;
-    censo.actualizado = hoyISO();
-
-    notificaciones.unshift({
-        censoId: censo.id,
-        centro: censo.centro,
-        director: censo.director,
-        motivo: motivo,
-        fecha: new Date().toISOString()
-    });
-
-    guardar();
-    navegar();
-    mostrarMensaje(`Censo rechazado. Se notificó a ${censo.director}.`, "exito");
+function censoActual() {
+    return censos.find(censo => censo._id === censoActualId);
 }
 
 // ---------- Vista 1: Inicio ----------
 function mostrarInicio() {
-    const lista = obtenerCensosAsignados();
-    const total = lista.length;
-    const completados = lista.filter(c => c.estado === "completado").length;
-    const enProceso = lista.filter(c => c.estado === "en_proceso").length;
-    const pendientes = lista.filter(c => c.estado === "pendiente").length;
-    const porcentaje = total ? Math.round((completados / total) * 100) : 0;
+    const filas = filasDelPeriodo();
+    const cantidad = grupo => filas.filter(fila => agruparEstado(fila.estado) === grupo).length;
+    const completados = cantidad('completado');
+    const porcentaje = filas.length ? Math.round((completados / filas.length) * 100) : 0;
 
-    $("resumen-total").textContent = total;
-    $("resumen-completado").textContent = completados;
-    $("resumen-en-proceso").textContent = enProceso;
-    $("resumen-pendiente").textContent = pendientes;
+    $('resumen-total').textContent = filas.length;
+    $('resumen-completado').textContent = completados;
+    $('resumen-en-proceso').textContent = cantidad('en_proceso');
+    $('resumen-pendiente').textContent = cantidad('pendiente');
 
-    $("barra-general").style.width = porcentaje + "%";
-    $("barra-general").textContent = porcentaje + "%";
-    $("progreso-general").setAttribute("aria-valuenow", porcentaje);
+    $('barra-general').style.width = porcentaje + '%';
+    $('barra-general').textContent = porcentaje + '%';
+    $('progreso-general').setAttribute('aria-valuenow', porcentaje);
 }
 
 // ---------- Vista 2: Lista de censos ----------
 function mostrarLista() {
-    const tbody = $("tbody-censos");
+    const tbody = $('tbody-censos');
     tbody.replaceChildren();
 
-    const texto = normalizarTexto($("buscador").value.trim());
-    const estado = $("filtro-estado").value;
-    const asignados = obtenerCensosAsignados();
+    const texto = normalizarTexto($('buscador').value.trim());
+    const grupo = $('filtro-estado').value;
+    const asignados = filasDelPeriodo();
 
-    const lista = asignados.filter(c => {
+    const lista = asignados.filter(fila => {
         const coincideTexto = !texto ||
-            normalizarTexto(c.centro).includes(texto) ||
-            c.codigo.includes(texto);
-        const coincideEstado = estado === "todos" || c.estado === estado;
+            normalizarTexto(fila.centro).includes(texto) ||
+            normalizarTexto(fila.codigo).includes(texto);
+        const coincideEstado = grupo === 'todos' || agruparEstado(fila.estado) === grupo;
         return coincideTexto && coincideEstado;
     });
 
-    $("sin-resultados").hidden = lista.length > 0;
-    $("contador-resultados").textContent = `Mostrando ${lista.length} de ${asignados.length} centros`;
+    $('sin-resultados').hidden = lista.length > 0;
+    $('contador-resultados').textContent = `Mostrando ${lista.length} de ${asignados.length} centros`;
 
-    const plantilla = $("plantilla-censo");
-    lista.forEach(c => {
-        const fila = plantilla.content.cloneNode(true);
-        fila.querySelector(".centro-nombre").textContent = c.centro;
-        fila.querySelector(".centro-codigo").textContent = c.codigo;
+    const plantilla = $('plantilla-censo');
+    lista.forEach(fila => {
+        const copia = plantilla.content.cloneNode(true);
+        copia.querySelector('.centro-nombre').textContent = fila.centro;
+        copia.querySelector('.centro-codigo').textContent = fila.codigo;
 
-        const insignia = fila.querySelector(".centro-estado");
-        insignia.textContent = ESTADOS[c.estado];
-        insignia.classList.add(CLASE_ESTADO[c.estado]);
+        const categoria = agruparEstado(fila.estado);
+        const insignia = copia.querySelector('.centro-estado');
+        insignia.textContent = NOMBRES_GRUPO[categoria];
+        insignia.classList.add(CLASE_GRUPO[categoria]);
+        copia.querySelector('.centro-estado-real').textContent = NOMBRES_ESTADO[fila.estado];
 
-        fila.querySelector(".centro-ver").href = `#/centro/${c.id}`;
-        tbody.appendChild(fila);
+        // Sin registro no hay nada que revisar
+        const registro = buscarRegistro(fila);
+        const enlace = copia.querySelector('.centro-ver');
+        if (registro) {
+            enlace.href = `#/centro/${registro._id}`;
+        } else {
+            enlace.replaceWith('Sin censo abierto');
+        }
+        tbody.appendChild(copia);
     });
 }
 
 // ---------- Vista 3: Detalle del centro ----------
 function mostrarDetalle(id) {
-    const censo = censos.find(c => c.id === id);
+    const censo = censos.find(c => c._id === id);
 
-    // Criterio 3: no se puede acceder a centros no asignados
-    if (!censo || !esAsignado(censo)) {
-        censoActualId = null;
-        $("contenido-centro").hidden = true;
-        $("aviso-no-asignado").hidden = false;
-        return;
+    // El backend solo entrega centros asignados: si no está, no se puede ver
+    censoActualId = censo ? censo._id : null;
+    $('aviso-no-asignado').hidden = Boolean(censo);
+    $('contenido-centro').hidden = !censo;
+    if (!censo) return;
+
+    const centro = censo.centroEducativoId;
+    $('titulo-centro').textContent = `Vista de centros educativos - ${centro.nombre}`;
+    $('detalle-codigo').textContent = centro.codigo;
+    $('detalle-periodo').textContent = censo.censoId?.periodo ?? 'Sin período';
+
+    const categoria = agruparEstado(censo.estado);
+    const insignia = $('detalle-estado');
+    insignia.textContent = NOMBRES_GRUPO[categoria];
+    insignia.className = `badge ${CLASE_GRUPO[categoria]}`;
+    $('detalle-estado-real').textContent = `(${NOMBRES_ESTADO[censo.estado]})`;
+
+    $('detalle-fecha').textContent = FormularioCensal.formatearFecha(censo.ultimaModificacion);
+    $('detalle-envio').textContent = censo.fechaEnvio
+        ? FormularioCensal.formatearFecha(censo.fechaEnvio)
+        : 'Aún no se ha enviado';
+
+    $('enlace-inconsistencias').href = `rf-08.html?id=${encodeURIComponent(censo._id)}`;
+
+    // Solo se revisa un censo "enviado" dentro del período
+    const enviado = censo.estado === 'enviado';
+    const activo = periodoActivo(censo.censoId);
+    $('btn-aprobar').disabled = !(enviado && activo);
+    $('btn-rechazar').disabled = !(enviado && activo);
+
+    const ayuda = $('detalle-ayuda');
+    ayuda.hidden = enviado && activo;
+    if (!enviado) {
+        ayuda.textContent = `Solo se pueden revisar censos en estado "Enviado". Estado actual: "${NOMBRES_ESTADO[censo.estado]}".`;
+    } else if (!activo) {
+        ayuda.textContent = 'El período censal no está activo: ya no se puede aprobar ni rechazar.';
     }
 
-    censoActualId = censo.id;
-    $("aviso-no-asignado").hidden = true;
-    $("contenido-centro").hidden = false;
-
-    $("titulo-centro").textContent = `Vista de centros educativos - ${censo.centro}`;
-    $("detalle-codigo").textContent = censo.codigo;
-    $("detalle-director").textContent = censo.director;
-
-    const insignia = $("detalle-estado");
-    insignia.textContent = ESTADOS[censo.estado];
-    insignia.className = `badge ${CLASE_ESTADO[censo.estado]}`;
-
-    $("detalle-porcentaje").textContent = censo.progreso + "%";
-    $("detalle-barra").style.width = censo.progreso + "%";
-    $("detalle-progreso").setAttribute("aria-valuenow", censo.progreso);
-    $("detalle-fecha").textContent = formatearFecha(censo.actualizado);
-
-    // Último motivo de rechazo (si lo hay)
-    const motivo = $("detalle-motivo");
-    motivo.hidden = !censo.motivoRechazo;
-    if (censo.motivoRechazo) {
-        motivo.textContent = "Censo rechazado. Motivo: " + censo.motivoRechazo;
-    }
-
-    // Aprobar y rechazar solo cuando el censo está "En proceso"
-    const puedeActuar = censo.estado === "en_proceso";
-    $("btn-aprobar").disabled = !puedeActuar;
-    $("btn-rechazar").disabled = !puedeActuar;
-
-    const ayuda = $("detalle-ayuda");
-    ayuda.hidden = puedeActuar;
-    if (censo.estado === "pendiente") ayuda.textContent = "El director aún no ha iniciado este censo.";
-    if (censo.estado === "completado") ayuda.textContent = "Este censo ya fue aprobado.";
-
-    mostrarNotificacionesDelCenso(censo.id);
+    mostrarObservaciones(censo.observaciones);
 }
 
-function mostrarNotificacionesDelCenso(idCenso) {
-    const propias = notificaciones.filter(n => n.censoId === idCenso);
-    $("bloque-notificaciones").hidden = propias.length === 0;
+// Observaciones guardadas en el backend: son las que recibe el Director
+function mostrarObservaciones(observaciones) {
+    $('bloque-observaciones').hidden = observaciones.length === 0;
 
-    const lista = $("lista-notificaciones");
+    const lista = $('lista-observaciones');
     lista.replaceChildren();
 
-    const plantilla = $("plantilla-notificacion");
-    propias.forEach(n => {
-        const item = plantilla.content.cloneNode(true);
-        item.querySelector(".notificacion-director").textContent = `Para: ${n.director}`;
-        item.querySelector(".notificacion-motivo").textContent = `Motivo: ${n.motivo}`;
-        item.querySelector(".notificacion-fecha").textContent = `Enviada el ${formatearFechaHora(n.fecha)}`;
-        lista.appendChild(item);
+    const plantilla = $('plantilla-observacion');
+    // Las más recientes primero
+    [...observaciones].reverse().forEach(observacion => {
+        const copia = plantilla.content.cloneNode(true);
+        copia.querySelector('.observacion-mensaje').textContent = observacion.mensaje;
+        copia.querySelector('.observacion-fecha').textContent =
+            `Registrada el ${FormularioCensal.formatearFecha(observacion.fecha)}`;
+        lista.appendChild(copia);
     });
 }
 
-// ---------- Modales ----------
-function abrirModalRechazo() {
-    const censo = censos.find(c => c.id === censoActualId);
+// ---------- Modal: ver censo ----------
+function abrirModalCenso() {
+    const censo = censoActual();
     if (!censo) return;
 
-    $("texto-modal-rechazo").textContent = `${censo.centro}. Se notificará a ${censo.director}.`;
-    const campo = $("motivo-rechazo");
-    campo.value = "";
-    campo.classList.remove("is-invalid");
-    $("error-motivo-rechazo").textContent = "";
-    $("contador-motivo").textContent = "0 / 500";
-    obtenerModal("modal-rechazo").show();
+    $('titulo-modal-censo').textContent = `Censo - ${censo.centroEducativoId.nombre}`;
+    $('texto-modal-censo').textContent = censo.respuestas.length
+        ? 'Respuestas registradas por el Director.'
+        : 'Este censo todavía no tiene respuestas guardadas.';
+
+    // { "Matrícula": [respuesta, respuesta], "Infraestructura": [...] }
+    const secciones = new Map();
+    censo.respuestas.forEach(respuesta => {
+        if (!secciones.has(respuesta.seccion)) secciones.set(respuesta.seccion, []);
+        secciones.get(respuesta.seccion).push(respuesta);
+    });
+
+    const contenedor = $('lista-secciones-censo');
+    contenedor.replaceChildren();
+
+    secciones.forEach((respuestas, nombre) => {
+        const seccion = $('plantilla-seccion-censo').content.cloneNode(true);
+        seccion.querySelector('.seccion-nombre').textContent = nombre;
+        const lista = seccion.querySelector('.seccion-respuestas');
+
+        respuestas.forEach(respuesta => {
+            const item = $('plantilla-respuesta').content.cloneNode(true);
+            item.querySelector('.respuesta-campo').textContent = respuesta.nombreCampo;
+            item.querySelector('.respuesta-valor').textContent = respuesta.valor ?? 'Sin dato';
+            lista.appendChild(item);
+        });
+        contenedor.appendChild(seccion);
+    });
+
+    obtenerModal('modal-censo').show();
 }
 
-function confirmarRechazo() {
-    const campo = $("motivo-rechazo");
+// ---------- Aprobar y rechazar ----------
+function abrirModalAprobar() {
+    const censo = censoActual();
+    if (!censo) return;
+
+    $('texto-modal-aprobar').textContent =
+        `¿Aprobar el censo de ${censo.centroEducativoId.nombre}? Su estado pasará a Completado. Esta acción no se puede deshacer.`;
+    obtenerModal('modal-aprobar').show();
+}
+
+async function aprobarCenso() {
+    const boton = $('btn-confirmar-aprobar');
+    boton.disabled = true;
+    try {
+        await FormularioCensal.consultar(`/censos-centro/${censoActualId}/aprobar`, { method: 'PATCH' });
+        mostrarToast('Censo aprobado. Estado: Completado.', 'exito');
+    } catch (error) {
+        mostrarToast(error.message, 'error');
+    } finally {
+        boton.disabled = false;
+        obtenerModal('modal-aprobar').hide();
+        // Se recarga también tras un error: el estado pudo cambiar en el servidor
+        await actualizarPantalla();
+    }
+}
+
+function mostrarErrorMotivo(texto) {
+    $('motivo-rechazo').classList.toggle('is-invalid', texto !== '');
+    $('error-motivo-rechazo').textContent = texto;
+}
+
+function abrirModalRechazo() {
+    const censo = censoActual();
+    if (!censo) return;
+
+    $('texto-modal-rechazo').textContent =
+        `${censo.centroEducativoId.nombre}. El motivo quedará visible para el Director. El rechazo no se puede deshacer.`;
+    $('motivo-rechazo').value = '';
+    mostrarErrorMotivo('');
+    $('contador-motivo').textContent = '0 / 500';
+    obtenerModal('modal-rechazo').show();
+}
+
+async function rechazarCenso() {
+    const campo = $('motivo-rechazo');
     const motivo = campo.value.trim();
 
     if (motivo.length < MIN_CARACTERES_MOTIVO) {
-        campo.classList.add("is-invalid");
-        $("error-motivo-rechazo").textContent =
-            `Debe indicar el motivo del rechazo (mínimo ${MIN_CARACTERES_MOTIVO} caracteres).`;
+        mostrarErrorMotivo(`Debe indicar el motivo del rechazo (mínimo ${MIN_CARACTERES_MOTIVO} caracteres).`);
         campo.focus();
         return;
     }
 
-    obtenerModal("modal-rechazo").hide();
-    rechazarCenso(censoActualId, motivo);
-}
-
-function abrirModalAprobar() {
-    const censo = censos.find(c => c.id === censoActualId);
-    if (!censo) return;
-
-    $("texto-modal-aprobar").textContent =
-        `¿Aprobar el censo de ${censo.centro}? Su estado pasará a Completado.`;
-    obtenerModal("modal-aprobar").show();
-}
-
-function abrirModalCenso() {
-    const censo = censos.find(c => c.id === censoActualId);
-    if (!censo) return;
-
-    $("titulo-modal-censo").textContent = `Censo - ${censo.centro}`;
-    $("texto-modal-censo").textContent = `Avance del censo: ${censo.progreso}%`;
-
-    const lista = $("lista-secciones-censo");
-    lista.replaceChildren();
-
-    const completas = Math.round((censo.progreso / 100) * SECCIONES_CENSO.length);
-    const plantilla = $("plantilla-seccion-censo");
-    SECCIONES_CENSO.forEach((nombre, i) => {
-        const item = plantilla.content.cloneNode(true);
-        item.querySelector(".seccion-nombre").textContent = nombre;
-
-        const estado = item.querySelector(".seccion-estado");
-        const estaCompleta = i < completas;
-        estado.textContent = estaCompleta ? "Completa" : "Pendiente";
-        estado.classList.add(estaCompleta ? "seccion-completa" : "seccion-pendiente");
-
-        lista.appendChild(item);
-    });
-
-    obtenerModal("modal-censo").show();
+    const boton = $('btn-confirmar-rechazo');
+    boton.disabled = true;
+    try {
+        await FormularioCensal.consultar(`/censos-centro/${censoActualId}/rechazar`, {
+            method: 'PATCH',
+            body: JSON.stringify({ motivo })
+        });
+        obtenerModal('modal-rechazo').hide();
+        mostrarToast('Censo rechazado. El motivo quedó guardado para el Director.', 'exito');
+        await actualizarPantalla();
+    } catch (error) {
+        // El modal sigue abierto para no perder el texto escrito
+        mostrarErrorMotivo(error.message);
+        await actualizarPantalla();
+    } finally {
+        boton.disabled = false;
+    }
 }
 
 // ---------- Enrutador ----------
 function navegar() {
-    const hash = location.hash || "#/inicio";
-    const [vista, parametro] = hash.replace("#/", "").split("/");
+    const [vista, parametro] = (location.hash || '#/inicio').replace('#/', '').split('/');
+    const destino = VISTAS.includes(vista) ? vista : 'inicio';
 
-    document.querySelectorAll(".vista").forEach(v => { v.hidden = true; });
-    const destino = ["inicio", "censos", "centro", "reportes"].includes(vista) ? vista : "inicio";
-    $("vista-" + destino).hidden = false;
+    // Reportes no depende de los datos; las demás esperan a que carguen
+    const listo = datosCargados || destino === 'reportes';
+    VISTAS.forEach(nombre => { $('vista-' + nombre).hidden = !(listo && nombre === destino); });
+    $('grupo-periodo').hidden = !(datosCargados && (destino === 'inicio' || destino === 'censos'));
 
     // Resaltar la opción activa del menú (el detalle cuenta como "Censos")
-    const activa = destino === "centro" ? "censos" : destino;
-    document.querySelectorAll(".menu-lateral a").forEach(enlace => {
+    const activa = destino === 'centro' ? 'censos' : destino;
+    document.querySelectorAll('.menu-lateral a').forEach(enlace => {
         const esActivo = enlace.dataset.vista === activa;
-        enlace.classList.toggle("active", esActivo);
-        if (esActivo) {
-            enlace.setAttribute("aria-current", "page");
-        } else {
-            enlace.removeAttribute("aria-current");
-        }
+        enlace.classList.toggle('active', esActivo);
+        if (esActivo) enlace.setAttribute('aria-current', 'page');
+        else enlace.removeAttribute('aria-current');
     });
 
-    if (destino === "inicio") mostrarInicio();
-    if (destino === "censos") mostrarLista();
-    if (destino === "centro") mostrarDetalle(Number(parametro));
+    if (!datosCargados) return;
+    if (destino === 'inicio') mostrarInicio();
+    if (destino === 'censos') mostrarLista();
+    if (destino === 'centro') mostrarDetalle(parametro);
+}
+
+// Pide los datos al backend y vuelve a dibujar la vista actual
+async function actualizarPantalla() {
+    try {
+        await cargarDatos();
+        mostrarAvisoCarga(avance.length ? '' : 'No tiene centros asignados o no hay períodos censales.', 'info');
+    } catch (error) {
+        mostrarAvisoCarga(error.message, 'danger');
+    }
+    navegar();
 }
 
 // ---------- Eventos ----------
 function iniciarEventos() {
-    window.addEventListener("hashchange", navegar);
+    window.addEventListener('hashchange', navegar);
 
-    // Lista: búsqueda y filtros
-    $("buscador").addEventListener("input", mostrarLista);
-    $("filtro-estado").addEventListener("change", mostrarLista);
-    $("btn-limpiar-filtros").addEventListener("click", () => {
-        $("filtro-estado").value = "todos";
-        $("buscador").value = "";
+    // Período, búsqueda y filtros
+    $('filtro-periodo').addEventListener('change', navegar);
+    $('buscador').addEventListener('input', mostrarLista);
+    $('filtro-estado').addEventListener('change', mostrarLista);
+    $('btn-limpiar-filtros').addEventListener('click', () => {
+        $('filtro-estado').value = 'todos';
+        $('buscador').value = '';
         mostrarLista();
     });
 
     // Detalle: acciones del técnico
-    $("btn-ver-censo").addEventListener("click", abrirModalCenso);
-    $("btn-rechazar").addEventListener("click", abrirModalRechazo);
-    $("btn-aprobar").addEventListener("click", abrirModalAprobar);
+    $('btn-ver-censo').addEventListener('click', abrirModalCenso);
+    $('btn-rechazar').addEventListener('click', abrirModalRechazo);
+    $('btn-aprobar').addEventListener('click', abrirModalAprobar);
+    $('btn-confirmar-aprobar').addEventListener('click', aprobarCenso);
+    $('btn-confirmar-rechazo').addEventListener('click', rechazarCenso);
 
-    $("btn-confirmar-aprobar").addEventListener("click", () => {
-        obtenerModal("modal-aprobar").hide();
-        aprobarCenso(censoActualId);
-    });
-
-    // Modal de rechazo
-    const campoMotivo = $("motivo-rechazo");
-    campoMotivo.addEventListener("input", () => {
-        $("contador-motivo").textContent = `${campoMotivo.value.length} / 500`;
-        if (campoMotivo.value.trim().length >= MIN_CARACTERES_MOTIVO) {
-            campoMotivo.classList.remove("is-invalid");
-            $("error-motivo-rechazo").textContent = "";
-        }
-    });
-    $("btn-confirmar-rechazo").addEventListener("click", confirmarRechazo);
-
-    // Demo del criterio 3: intentar aprobar un centro de otro técnico
-    $("btn-demo-no-asignado").addEventListener("click", () => {
-        const ajeno = censos.find(c => !esAsignado(c));
-        if (ajeno) aprobarCenso(ajeno.id);
-    });
-
-    // Utilidades de prueba
-    $("btn-reiniciar").addEventListener("click", () => {
-        try {
-            localStorage.removeItem(CLAVE_CENSOS);
-            localStorage.removeItem(CLAVE_NOTIFICACIONES);
-        } catch (e) {
-            // Sin acceso a localStorage
-        }
-        cargar();
-        navegar();
-        mostrarMensaje("Datos de prueba reiniciados.", "exito");
-    });
-
-    $("btn-cerrar-sesion").addEventListener("click", () => {
-        mostrarMensaje("Sesión cerrada (simulado en el prototipo).");
+    // Contador y limpieza del error mientras se escribe el motivo
+    const campoMotivo = $('motivo-rechazo');
+    campoMotivo.addEventListener('input', () => {
+        $('contador-motivo').textContent = `${campoMotivo.value.length} / 500`;
+        if (campoMotivo.value.trim().length >= MIN_CARACTERES_MOTIVO) mostrarErrorMotivo('');
     });
 }
 
 // ---------- Inicio ----------
-document.addEventListener("DOMContentLoaded", () => {
-    cargar();
-    iniciarEventos();
-    navegar();
-});
+iniciarEventos();
+mostrarAvisoCarga('Cargando censos…', 'info');
+navegar();
+actualizarPantalla();
