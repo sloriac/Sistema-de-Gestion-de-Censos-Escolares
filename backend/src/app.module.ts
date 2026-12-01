@@ -11,6 +11,7 @@ import { ZonasModule } from './zonas/zonas.module';
 import { AuthModule } from './auth/auth.module';
 import { CommonModule } from './common/common.module';
 import { ReportesModule } from './reportes/reportes.module';
+import { TecnicoModule } from './tecnico/tecnico.module';
  
 @Module({
   imports: [
@@ -30,6 +31,8 @@ import { ReportesModule } from './reportes/reportes.module';
     CommonModule,
 
     ReportesModule,
+
+    TecnicoModule,
  
     CentrosEducativosModule,
     
