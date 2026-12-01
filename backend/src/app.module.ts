@@ -9,6 +9,8 @@ import { CensosCentroModule } from './censos-centro/censos-centro.module';
 import { InconsistenciasModule } from './inconsistencias/inconsistencias.module';
 import { ZonasModule } from './zonas/zonas.module';
 import { AuthModule } from './auth/auth.module';
+import { CommonModule } from './common/common.module';
+import { ReportesModule } from './reportes/reportes.module';
  
 @Module({
   imports: [
@@ -24,6 +26,10 @@ import { AuthModule } from './auth/auth.module';
     }),
 
     AuthModule,
+
+    CommonModule,
+
+    ReportesModule,
  
     CentrosEducativosModule,
     
