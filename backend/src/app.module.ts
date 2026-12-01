@@ -12,6 +12,7 @@ import { AuthModule } from './auth/auth.module';
 import { CommonModule } from './common/common.module';
 import { ReportesModule } from './reportes/reportes.module';
 import { TecnicoModule } from './tecnico/tecnico.module';
+import { SupervisorModule } from './supervisor/supervisor.module';
  
 @Module({
   imports: [
@@ -33,6 +34,8 @@ import { TecnicoModule } from './tecnico/tecnico.module';
     ReportesModule,
 
     TecnicoModule,
+
+    SupervisorModule,
  
     CentrosEducativosModule,
     
