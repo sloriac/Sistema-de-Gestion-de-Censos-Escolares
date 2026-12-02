@@ -2,21 +2,19 @@ const formularioPeriodo = document.getElementById('formulario-periodo');
 const selectFormulario = document.getElementById('formulario');
 const inputApertura = document.getElementById('fecha-apertura');
 const inputCierre = document.getElementById('fecha-cierre');
+const inputPeriodo = document.getElementById('periodo');
 const badgeEstado = document.getElementById('estado-periodo');
 const mensajeResultado = document.getElementById('mensaje-resultado');
 const contenedorNotificaciones = document.getElementById('notificaciones');
 const contenedorCalendario = document.getElementById('calendario');
 const botonVolver = document.getElementById('btn-volver');
+const botonAgregarPeriodo = document.getElementById('btn-guardar-periodo');
 
-const CLAVE_PERIODOS = 'periodosCensales'; // RF-11 lee esta misma clave
 const DIAS_AVISO = 3;
-const FORMULARIOS = [
-    { id: 'censo-inicial', nombre: 'Censo inicial' },
-    { id: 'censo-final', nombre: 'Censo final' }
-];
+
 const ESTADOS = {
     programado: { texto: 'Programado', clase: 'text-bg-info' },
-    activo: { texto: 'Activo', clase: 'text-bg-success' },
+    abierto: { texto: 'Abierto', clase: 'text-bg-success' },
     cerrado: { texto: 'Cerrado', clase: 'text-bg-secondary' }
 };
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
@@ -24,6 +22,7 @@ const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
 let periodos = [];
+let formularios = [];
 let mesVisible = new Date();
 
 //Fechas (AAAA-MM-DD)
@@ -56,35 +55,35 @@ function calcularEstado(apertura, cierre) {
     const hoy = hoyTexto();
     if (hoy < apertura) {return 'programado';}
     if (hoy > cierre) {return 'cerrado';}
-    return 'activo';
+    return 'abierto';
 }
 
 function nombreFormulario(id) {
-    const encontrado = FORMULARIOS.find(f => f.id === id);
+    const encontrado = formularios.find(f => f._id === id);
     return encontrado ? encontrado.nombre : id;
 }
 
-//localStorage
-function cargarPeriodos() {
+//backend
+async function cargarPeriodos() {
     try {
-        periodos = JSON.parse(localStorage.getItem(CLAVE_PERIODOS)) || [];
-    } catch (error) {
+        const censos = await FormularioCensal.consultar('/censos');
+        periodos = censos.map(censo => ({
+            _id: censo._id,
+            formulario: censo.formularioId,
+            apertura: censo.fechaApertura.slice(0, 10),
+            cierre: censo.fechaCierre.slice(0, 10),
+            periodo: censo.periodo,
+        })).sort((a, b) => a.apertura.localeCompare(b.apertura));
+    } catch(error) {
         periodos = [];
-    }
-}
-
-function guardarPeriodos() {
-    try {
-        localStorage.setItem(CLAVE_PERIODOS, JSON.stringify(periodos));
-    } catch (error) {
-        // Sin localStorage se trabaja solo en memoria
+        mostrarMensaje(error.message, 'danger');
     }
 }
 
 //Validaciones
 function validarFormulario(idFormulario) {
     if (idFormulario === '') {return 'Seleccione el formulario al que pertenece el período';}
-    if (!FORMULARIOS.some(f => f.id === idFormulario)) {return 'El formulario seleccionado no es válido';}
+    if (!formularios.some(f => f._id === idFormulario)) {return 'El formulario seleccionado no es válido';}
     return '';
 }
 
@@ -105,6 +104,12 @@ function validarCierre(apertura, cierre, idFormulario) {
     return '';
 }
 
+function validarPeriodo(periodo) {
+    if (periodo === '') {return 'El periodo no puede estar vacio, escriba por ejemplo; Primer semestre 2027';}
+    if (periodo.length < 3) {return 'El periodo debe tener al menos 3 caracteres';}
+    return '';
+}
+
 //Mensajes de exito o error y suu resaltado
 function resaltarError(campo, mensaje) {
     campo.classList.remove('is-valid');
@@ -119,7 +124,7 @@ function resaltarExito(campo) {
 }
 
 function limpiarFormulario() {
-    [selectFormulario, inputApertura, inputCierre].forEach(campo => {
+    [selectFormulario, inputApertura, inputCierre, inputPeriodo].forEach(campo => {
         campo.classList.remove('is-valid', 'is-invalid');
         document.getElementById('error-' + campo.id).textContent = '';
     });
@@ -149,7 +154,7 @@ function revisarCierresProximos() {
     const hoy = hoyTexto();
 
     periodos.forEach(periodo => {
-        if (calcularEstado(periodo.apertura, periodo.cierre) !== 'activo') {return;}
+        if (calcularEstado(periodo.apertura, periodo.cierre) !== 'abierto') {return;}
         const diasRestantes = diasEntre(hoy, periodo.cierre);
         if (diasRestantes > DIAS_AVISO) {return;}
 
@@ -265,13 +270,22 @@ function dibujarCalendario() {
 }
 
 //Eventos
-function llenarFormularios() {
-    FORMULARIOS.forEach(f => {
-        const opcion = document.createElement('option');
-        opcion.value = f.id;
-        opcion.textContent = f.nombre;
-        selectFormulario.appendChild(opcion);
-    });
+async function llenarFormularios() {
+    try {
+        formularios = await FormularioCensal.consultar('/formularios?estado=aprobado');
+        formularios.forEach(f => {
+            const opcion = new Option(f.nombre, f._id);
+            selectFormulario.appendChild(opcion);
+        });
+
+        //preseleccionar de rf-02
+        const parametro = new URLSearchParams(window.location.search).get('formulario');
+        if (formularios.some(f => f._id === parametro)) {
+            selectFormulario.value = parametro;
+        }
+    } catch (error) {
+        mostrarMensaje(error.message, 'danger');
+    }
 }
 
 inputApertura.addEventListener('change', () => {
@@ -280,49 +294,69 @@ inputApertura.addEventListener('change', () => {
 });
 inputCierre.addEventListener('change', mostrarEstado);
 
-formularioPeriodo.addEventListener('submit', (evento) => {
+formularioPeriodo.addEventListener('submit', async (evento) => {
     evento.preventDefault();
 
     const idFormulario = selectFormulario.value;
     const apertura = inputApertura.value;
     const cierre = inputCierre.value;
+    const periodo = inputPeriodo.value.trim();
 
     const errorFormulario = validarFormulario(idFormulario);
     const errorApertura = validarApertura(apertura);
     const errorCierre = validarCierre(apertura, cierre, idFormulario);
+    const errorPeriodo = validarPeriodo(periodo);
 
     if (errorFormulario) {resaltarError(selectFormulario, errorFormulario);} else {resaltarExito(selectFormulario);}
     if (errorApertura) {resaltarError(inputApertura, errorApertura);} else {resaltarExito(inputApertura);}
     if (errorCierre) {resaltarError(inputCierre, errorCierre);} else {resaltarExito(inputCierre);}
+    if (errorPeriodo) {resaltarError(inputPeriodo, errorPeriodo);} else {resaltarExito(inputPeriodo);}
 
-    if (errorFormulario || errorApertura || errorCierre) {
+    if (errorFormulario || errorApertura || errorCierre || errorPeriodo) {
         mostrarMensaje('Revise los campos marcados en rojo.', 'danger');
         return;
     }
 
-    periodos.push({ formulario: idFormulario, apertura, cierre });
-    periodos.sort((a, b) => a.apertura.localeCompare(b.apertura));
-    guardarPeriodos();
+    botonAgregarPeriodo.disabled = true;
+    try {
+        await FormularioCensal.consultar('/censos', {
+            method: 'POST',
+            body: JSON.stringify({
+                formularioId: idFormulario,
+                fechaApertura: apertura,
+                fechaCierre: cierre,
+                periodo
+            })
+        });
 
-    mostrarMensaje(`Período guardado: del ${formatearFecha(apertura)} al ${formatearFecha(cierre)}.`, 'success');
-
-    const fechaApertura = textoAFecha(apertura);
-    mesVisible = new Date(fechaApertura.getFullYear(), fechaApertura.getMonth(), 1);
-    dibujarCalendario();
-    revisarCierresProximos();
-
-    formularioPeriodo.reset();
-    limpiarFormulario();
-    mostrarEstado();
+        await cargarPeriodos();
+        mostrarMensaje(`Período guardado: del ${formatearFecha(apertura)} al ${formatearFecha(cierre)}.`, 'success');
+        const fechaApertura = textoAFecha(apertura);
+        mesVisible = new Date(fechaApertura.getFullYear(), fechaApertura.getMonth(), 1);
+        dibujarCalendario();
+        revisarCierresProximos();
+        formularioPeriodo.reset();
+        limpiarFormulario();
+        mostrarEstado();
+    } catch (error) {
+        mostrarMensaje(error.message, 'danger');
+    } finally {
+        botonAgregarPeriodo.disabled = false;
+    }
 });
 
 botonVolver.addEventListener('click', () => {
-    window.location.href = 'rf-05.html';
+    window.location.href = 'inicio.html';
 });
 
-cargarPeriodos();
-llenarFormularios();
+async function iniciar() {
+    await llenarFormularios();
+    await cargarPeriodos();
+    dibujarCalendario();
+    revisarCierresProximos();
+}
+
+
 inputApertura.min = hoyTexto();
 mostrarEstado();
-dibujarCalendario();
-revisarCierresProximos();
+iniciar();
