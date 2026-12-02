@@ -10,6 +10,7 @@ const mensajeDatos = document.getElementById('mensaje-datos');
 const mensajeError = document.getElementById('mensaje');
 const nombrePeriodo = document.getElementById('nombre-periodo');
 const ultimaActualizacion = document.getElementById('ultima-actualizacion');
+const botonVolver = document.getElementById('btn-volver')
 
 const SEGUNDOS_ACTUALIZACION = 60;
 
@@ -143,6 +144,8 @@ filtroRegion.addEventListener('change', () => {
     dibujarResumen();
 });
 filtroCentro.addEventListener('change', dibujarResumen);
+
+botonVolver.addEventListener('click', () => {window.location.href = 'inicio.html';});
 
 actualizar();
 setInterval(actualizar, SEGUNDOS_ACTUALIZACION * 1000);

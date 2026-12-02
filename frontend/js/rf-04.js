@@ -8,6 +8,7 @@ const plantillaFila = document.getElementById('plantilla-fila');
 const inputContrasena = document.getElementById('contrasena');
 const inputZona = document.getElementById('zona');
 const grupoZona = document.getElementById('grupo-zona');
+const botonVolver = document.getElementById('btn-volver');
 
 const REGEX_NOMBRE = /^[A-Za-zÁÉÍÓÚÜáéíóúüÑñ]+( [A-Za-zÁÉÍÓÚÜáéíóúüÑñ]+)*$/;
 const REGEX_CORREO = /^[a-z0-9._-]+@mep\.go\.cr$/i;
@@ -223,6 +224,10 @@ formulario.addEventListener('submit', async (evento) => {
     } finally {
         btnRegistrar.disabled = false;
     }
+});
+
+botonVolver.addEventListener('click', () => {
+    window.location.href = 'inicio.html';
 });
 
 cargarZonas();
