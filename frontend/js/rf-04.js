@@ -80,6 +80,7 @@ function limpiarFormulario() {
 
 function dibujarTabla() {
     tablaColaboradores.replaceChildren();
+    const miId = Sesion.obtenerUsuario().id;
 
     colaboradores.forEach(colaborador => {
         const copia = plantillaFila.content.cloneNode(true);
@@ -89,6 +90,17 @@ function dibujarTabla() {
         spanRol.textContent = colaborador.rol;
         const estadoFormateado = colaborador.estado === true ? "Activo" : "Inactivo"; 
         copia.querySelector('.col-estado').textContent = estadoFormateado;
+        const celdaAcciones = copia.querySelector('.col-acciones');
+        const botonEstado = copia.querySelector('.btn-estado');
+
+        const esProtegida = colaborador._id === miId || colaborador.rol === 'Jefatura DAE';
+        if (esProtegida) {
+            celdaAcciones.textContent = '-';
+        } else {
+            botonEstado.textContent = (colaborador.estado === true ? "Desactivar" : "Activar");
+            botonEstado.dataset.id = colaborador._id;
+        }
+
 
         tablaColaboradores.appendChild(copia);
     })
@@ -119,6 +131,27 @@ async function cargarColaboradores() {
         FormularioCensal.mostrarMensaje(error.message, 'danger');
     }
 }
+
+//Activar o desactivar un colaborador
+tablaColaboradores.addEventListener('click', async (evento) => {
+     //ocultar alerta anterior
+    document.getElementById('mensaje').classList.add('d-none');
+    
+    const boton = evento.target.closest('.btn-estado');
+    if (!boton) {return;}
+    const usuario = colaboradores.find(c => c._id === boton.dataset.id);
+    const nuevoEstado = !usuario.estado;
+    boton.disabled = true;
+    try {
+        await FormularioCensal.consultar('/usuarios/' + boton.dataset.id, {method: 'PUT', body: JSON.stringify({ estado: nuevoEstado})});
+        FormularioCensal.mostrarMensaje('Estado de usuario cambiado exitosamente', 'success');
+        await cargarColaboradores();
+    } catch(error) {
+        FormularioCensal.mostrarMensaje(error.message, 'danger');
+    } finally {
+        boton.disabled = false;
+    }
+});
 
 //Mostrar el campo para agregar zona si se selecciona como rol supervisor
 inputRol.addEventListener('change', () => {
