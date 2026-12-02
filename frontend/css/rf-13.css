@@ -1,4 +1,3 @@
-
 /* Estilos de la pantalla RF-13 */
 
 .logo-mep {
@@ -64,8 +63,8 @@ main h2 {
 }
 
 .estado-rechazado {
-    background-color: #FFEBEE;
-    color: #C62828;
+    background-color: #FDECEA;
+    color: #B3261E;
 }
 
 .estado-etiqueta {
@@ -82,11 +81,6 @@ main h2 {
 
 #detalle-observaciones {
     margin-top: 20px;
-}
-
-#lista-observaciones,
-#lista-inconsistencias {
-    color: #333333;
 }
 
 @media (max-width: 576px) {
