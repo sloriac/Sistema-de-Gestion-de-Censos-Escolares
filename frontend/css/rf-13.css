@@ -62,6 +62,11 @@ main h2 {
     color: #2E7D32;
 }
 
+.estado-rechazado {
+    background-color: #FDECEA;
+    color: #B3261E;
+}
+
 .estado-etiqueta {
     display: inline-block;
     padding: 5px 10px;

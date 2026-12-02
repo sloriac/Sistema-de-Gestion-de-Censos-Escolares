@@ -1,4 +1,5 @@
 // RF-12: guardar el formulario censal como borrador
+
 const formulario = document.getElementById('formulario-censal');
 const contenedorSecciones = document.getElementById('secciones');
 const estadoPeriodo = document.getElementById('estado-periodo');
@@ -7,7 +8,6 @@ const botonBorrador = document.getElementById('btn-borrador');
 const botonIrEnviar = document.getElementById('btn-ir-enviar');
 const botonVolver = document.getElementById('btn-volver');
 
-// Registro del censo de este centro (censoCentro en el backend)
 let registroId = null;
 
 const MENSAJES_ESTADO = {
@@ -23,7 +23,9 @@ function mostrarEstadoPeriodo(texto, tipo) {
 }
 
 function mostrarFechaBorrador(fecha) {
-    estadoBorrador.textContent = 'Borrador guardado el ' + FormularioCensal.formatearFecha(fecha);
+    estadoBorrador.textContent =
+        'Borrador guardado el ' + FormularioCensal.formatearFecha(fecha);
+
     estadoBorrador.classList.remove('d-none');
 }
 
@@ -34,66 +36,116 @@ function ocuparBotones(ocupado) {
 
 async function cargarCenso() {
     try {
-        const { censo, formulario: estructura, centro, censoCentro } = await FormularioCensal.consultar('/censos/vigente');
+        const {
+            censo,
+            formulario: estructura,
+            centro,
+            censoCentro
+        } = await FormularioCensal.consultar('/censos/vigente');
+
         registroId = censoCentro._id;
 
         FormularioCensal.mostrarCentro(centro);
-        FormularioCensal.dibujar(contenedorSecciones, estructura.secciones, censoCentro.respuestas);
-        formulario.classList.remove('d-none');
 
-        // Solo un censo en borrador se puede modificar
+        FormularioCensal.dibujar(
+            contenedorSecciones,
+            estructura.secciones,
+            censoCentro.respuestas || []
+        );
+
         if (censoCentro.estado !== 'borrador') {
-            mostrarEstadoPeriodo(MENSAJES_ESTADO[censoCentro.estado], 'warning');
-            FormularioCensal.bloquear(true);
+            formulario.classList.add('d-none');
+
+            mostrarEstadoPeriodo(
+                MENSAJES_ESTADO[censoCentro.estado] ||
+                'El censo no se encuentra disponible para editar.',
+                'warning'
+            );
+
             ocuparBotones(true);
             return;
         }
 
+        formulario.classList.remove('d-none');
+
         mostrarEstadoPeriodo(
-            `Período censal ${censo.periodo} activo. Cierra: ${FormularioCensal.formatearFecha(censo.fechaCierre)}`,
+            `Período censal ${censo.periodo} activo. Cierra: ` +
+            FormularioCensal.formatearFecha(censo.fechaCierre),
             'success'
         );
-        if (censoCentro.respuestas.length > 0) mostrarFechaBorrador(censoCentro.ultimaModificacion);
+
+        if (censoCentro.respuestas && censoCentro.respuestas.length > 0) {
+            mostrarFechaBorrador(censoCentro.ultimaModificacion);
+        }
+
     } catch (error) {
-        // Sin periodo activo el backend no entrega el formulario, así que no se puede modificar
-        mostrarEstadoPeriodo(error.message + '. No es posible modificar el borrador.', 'danger');
+        formulario.classList.add('d-none');
+
+        mostrarEstadoPeriodo(
+            error.message + '. No es posible modificar el borrador.',
+            'danger'
+        );
     }
 }
 
-// Devuelve true si se guardó
+// Guarda las respuestas del formulario
 async function guardarBorrador() {
     if (!FormularioCensal.validar(false)) {
-        FormularioCensal.mostrarMensaje('Revise los campos marcados en rojo.', 'danger');
+        FormularioCensal.mostrarMensaje(
+            'Revise los campos marcados en rojo.',
+            'danger'
+        );
         return false;
     }
 
     ocuparBotones(true);
+
     try {
-        const registro = await FormularioCensal.consultar(`/censos-centro/${registroId}/borrador`, {
-            method: 'PUT',
-            body: JSON.stringify({ respuestas: FormularioCensal.leerRespuestas() })
-        });
+        const registro = await FormularioCensal.consultar(
+            `/censos-centro/${registroId}/borrador`,
+            {
+                method: 'PUT',
+                body: JSON.stringify({
+                    respuestas: FormularioCensal.leerRespuestas()
+                })
+            }
+        );
+
         mostrarFechaBorrador(registro.ultimaModificacion);
-        FormularioCensal.mostrarMensaje('El borrador se guardó correctamente. Puede continuar después.', 'success');
+
+        FormularioCensal.mostrarMensaje(
+            'El borrador se guardó correctamente. Puede continuar después.',
+            'success'
+        );
+
         return true;
+
     } catch (error) {
         FormularioCensal.mostrarMensaje(error.message, 'danger');
         return false;
+
     } finally {
         ocuparBotones(false);
     }
 }
 
-formulario.addEventListener('submit', evento => {
+// Guardar borrador
+formulario.addEventListener('submit', async evento => {
     evento.preventDefault();
-    guardarBorrador();
+    await guardarBorrador();
 });
 
-// Guarda primero para no perder lo escrito y pasa a la pantalla de envío (RF-11)
+// Guarda primero y luego pasa a la pantalla de envío RF-11
 botonIrEnviar.addEventListener('click', async () => {
-    if (await guardarBorrador()) location.href = 'rf-11.html';
+    if (await guardarBorrador()) {
+        location.href = 'rf-11.html';
+    }
 });
 
-botonVolver.addEventListener('click', () => location.href = 'inicio.html');
+// Regresar al menú principal
+botonVolver.addEventListener('click', () => {
+    location.href = 'inicio.html';
+});
 
+// Inicializar pantalla
 cargarCenso();

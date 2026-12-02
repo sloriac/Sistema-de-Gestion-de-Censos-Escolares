@@ -52,6 +52,8 @@
             observaciones registradas.
         </p>
 
+        <p class="alert d-none" role="alert" id="mensaje"></p>
+
         <div id="notificacion" class="alert alert-warning d-none" role="alert">
         </div>
 
@@ -81,10 +83,6 @@
                     </table>
                 </div>
 
-                <p class="texto-ayuda mb-0">
-                    Los registros mostrados son datos de ejemplo para
-                    demostrar el funcionamiento del frontend.
-                </p>
 
             </div>
         </div>
@@ -107,7 +105,12 @@
                 <div id="detalle-observaciones" class="alert alert-warning d-none">
                     <h4>Observaciones del Técnico de la DAE</h4>
 
-                    <p id="motivo-observaciones" class="mb-0"></p>
+                    <ul id="lista-observaciones"></ul>
+
+                    <div id="bloque-inconsistencias" class="d-none">
+                        <h4>Inconsistencias detectadas</h4>
+                        <ul id="lista-inconsistencias" class="mb-0"></ul>
+                    </div>
                 </div>
 
                 <p id="mensaje-detalle" class="texto-ayuda"></p>
@@ -123,6 +126,7 @@
 
     </main>
 
+    <script src="js/formulario-censal.js"></script>
     <script src="js/rf-13.js"></script>
 
 </body>
