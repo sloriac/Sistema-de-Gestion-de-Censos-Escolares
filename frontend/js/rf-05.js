@@ -7,68 +7,61 @@ const tablaEstados = document.getElementById('tabla-estados');
 const filtroRegion = document.getElementById('filtro-region');
 const filtroCentro = document.getElementById('filtro-centro');
 const mensajeDatos = document.getElementById('mensaje-datos');
+const mensajeError = document.getElementById('mensaje');
+const nombrePeriodo = document.getElementById('nombre-periodo');
 const ultimaActualizacion = document.getElementById('ultima-actualizacion');
 
-const CLAVE_CENSOS = 'sicen_rf07_censos'; // la misma clave que usa rf-07.js
+const SEGUNDOS_ACTUALIZACION = 60;
 
-//RF-07 aprobado se guarda como completado
+// Los estados del backend se agrupan en 4, igual que en RF-06 (decisión del cliente):
+// pendiente = sin_iniciar | en proceso = borrador, enviado o con_observaciones
+// completado = aprobado | rechazado se muestra aparte
 const ESTADOS = [
     { clave: 'pendiente', texto: 'Pendiente' },
     { clave: 'en_proceso', texto: 'En proceso' },
-    { clave: 'completado', texto: 'Aprobado' }
+    { clave: 'completado', texto: 'Aprobado' },
+    { clave: 'rechazado', texto: 'Rechazado' }
 ];
 
-const REGIONES = {
-    'Guápiles': 'Limón', 'Pococí': 'Limón', 'Siquirres': 'Limón', 'Limón': 'Limón',
-    'Matina': 'Limón', 'Guácimo': 'Limón', 'Cariari': 'Limón', 'Puerto Viejo': 'Limón',
-    'La Rita': 'Limón', 'Roxana': 'Limón', 'Batán': 'Limón', 'Bribrí': 'Limón',
-    'Cahuita': 'Limón', 'Talamanca': 'Limón',
-    'Turrialba': 'Cartago', 'Cartago': 'Cartago', 'Paraíso': 'Cartago', 'Orosi': 'Cartago',
-    'Cervantes': 'Cartago', 'Tres Ríos': 'Cartago',
-    'San Pedro': 'San José', 'Curridabat': 'San José', 'Desamparados': 'San José',
-    'Alajuelita': 'San José', 'Escazú': 'San José', 'Santa Ana': 'San José',
-    'Moravia': 'San José', 'Coronado': 'San José',
-    'Heredia': 'Heredia', 'Barva': 'Heredia', 'Santo Domingo': 'Heredia',
-    'Sarapiquí': 'Heredia', 'Horquetas': 'Heredia', 'Río Frío': 'Heredia',
-    'Alajuela': 'Alajuela', 'Grecia': 'Alajuela', 'Naranjo': 'Alajuela', 'Sarchí': 'Alajuela',
-    'Atenas': 'Alajuela', 'San Carlos': 'Alajuela', 'Ciudad Quesada': 'Alajuela',
-    'Puntarenas': 'Puntarenas', 'Esparza': 'Puntarenas', 'Quepos': 'Puntarenas', 'Golfito': 'Puntarenas',
-    'Liberia': 'Guanacaste', 'Nicoya': 'Guanacaste', 'Tilarán': 'Guanacaste'
+const GRUPO_DE_ESTADO = {
+    sin_iniciar: 'pendiente',
+    borrador: 'en_proceso',
+    enviado: 'en_proceso',
+    con_observaciones: 'en_proceso',
+    aprobado: 'completado',
+    rechazado: 'rechazado'
 };
 
-let censos = [];
+// Un registro por centro educativo, del censo más reciente: { centro, censoCentroId, estado }
+let registros = [];
 
 //Datos
-function cargarCensos() {
-    try {
-        censos = JSON.parse(localStorage.getItem(CLAVE_CENSOS)) || [];
-    } catch (error) {
-        censos = [];
-    }
+function obtenerRegion(registro) {
+    return registro.centro.zonaId?.region ?? 'Sin región';
 }
 
-function obtenerRegion(censo) {
-    // "CTP Guápiles" -> "Guápiles", "Escuela Ciudad Quesada" -> "Ciudad Quesada"
-    const lugar = censo.centro.split(' ').slice(1).join(' ');
-    return REGIONES[lugar] || 'Sin región';
+// El censo actual es el que abrió más recientemente
+function buscarCensoActual(censos) {
+    return [...censos].sort((a, b) => b.fechaApertura.localeCompare(a.fechaApertura))[0];
+}
+
+async function cargarRegistros() {
+    const censos = await FormularioCensal.consultar('/censos');
+    const censo = buscarCensoActual(censos);
+    if (!censo) {
+        registros = [];
+        nombrePeriodo.textContent = 'Sin período censal';
+        return;
+    }
+    nombrePeriodo.textContent = censo.periodo;
+    registros = await FormularioCensal.consultar(`/censos/${censo._id}/centros`);
 }
 
 //filtros
 function llenarSelect(select, opciones, textoTodos) {
     const seleccionPrevia = select.value;
-    select.replaceChildren();
-
-    const opcionTodos = document.createElement('option');
-    opcionTodos.value = '';
-    opcionTodos.textContent = textoTodos;
-    select.appendChild(opcionTodos);
-
-    opciones.forEach(o => {
-        const opcion = document.createElement('option');
-        opcion.value = o.valor;
-        opcion.textContent = o.texto;
-        select.appendChild(opcion);
-    });
+    select.replaceChildren(new Option(textoTodos, ''));
+    opciones.forEach(o => select.appendChild(new Option(o.texto, o.valor)));
 
     // Si la opción que estaba elegida sigue existiendo, se mantiene
     if (opciones.some(o => o.valor === seleccionPrevia)) {
@@ -77,35 +70,36 @@ function llenarSelect(select, opciones, textoTodos) {
 }
 
 function llenarRegiones() {
-    const regiones = [...new Set(censos.map(obtenerRegion))];
+    const regiones = [...new Set(registros.map(obtenerRegion))];
     regiones.sort((a, b) => a.localeCompare(b, 'es'));
     llenarSelect(filtroRegion, regiones.map(r => ({ valor: r, texto: r })), 'Todas las regiones');
 }
 
 function llenarCentros() {
     const region = filtroRegion.value;
-    const centros = censos.filter(c => region === '' || obtenerRegion(c) === region);
-    centros.sort((a, b) => a.centro.localeCompare(b.centro, 'es'));
-    llenarSelect(filtroCentro, centros.map(c => ({ valor: String(c.id), texto: c.centro })), 'Todos los centros');
+    const delaRegion = registros.filter(r => region === '' || obtenerRegion(r) === region);
+    delaRegion.sort((a, b) => a.centro.nombre.localeCompare(b.centro.nombre, 'es'));
+    llenarSelect(filtroCentro, delaRegion.map(r => ({ valor: r.centro._id, texto: r.centro.nombre })), 'Todos los centros');
 }
 
-function obtenerCensosFiltrados() {
+function obtenerRegistrosFiltrados() {
     const region = filtroRegion.value;
     const idCentro = filtroCentro.value;
-    return censos.filter(c =>
-        (region === '' || obtenerRegion(c) === region) &&
-        (idCentro === '' || String(c.id) === idCentro)
+    return registros.filter(r =>
+        (region === '' || obtenerRegion(r) === region) &&
+        (idCentro === '' || r.centro._id === idCentro)
     );
 }
 
-//resumen con los 3 estados
+//resumen
 function dibujarResumen() {
-    const lista = obtenerCensosFiltrados();
+    const lista = obtenerRegistrosFiltrados();
     const total = lista.length;
 
-    const conteo = { pendiente: 0, en_proceso: 0, completado: 0 };
-    lista.forEach(c => {
-        if (c.estado in conteo) {conteo[c.estado]++;}
+    const conteo = { pendiente: 0, en_proceso: 0, completado: 0, rechazado: 0 };
+    lista.forEach(r => {
+        const grupo = GRUPO_DE_ESTADO[r.estado];
+        if (grupo) {conteo[grupo]++;}
     });
 
     const calcularPorcentaje = cantidad => total === 0 ? 0 : Math.round((cantidad * 100) / total);
@@ -127,24 +121,22 @@ function dibujarResumen() {
         fila.insertCell().textContent = calcularPorcentaje(conteo[estado.clave]) + '%';
     });
 
-    mensajeDatos.classList.toggle('d-none', censos.length > 0);
+    mensajeDatos.classList.toggle('d-none', registros.length > 0);
     ultimaActualizacion.textContent = new Date().toLocaleTimeString('es-CR');
 }
 
-//actualización sin recargar
-function actualizar() {
-    cargarCensos();
-    llenarRegiones();
-    llenarCentros();
-    dibujarResumen();
-}
-
-//se dispara cuando cambia el localStorage
-window.addEventListener('storage', (evento) => {
-    if (evento.key === CLAVE_CENSOS || evento.key === null) {
-        actualizar();
+//actualización sin recargar la página
+async function actualizar() {
+    try {
+        await cargarRegistros();
+        mensajeError.classList.add('d-none');
+        llenarRegiones();
+        llenarCentros();
+        dibujarResumen();
+    } catch (error) {
+        FormularioCensal.mostrarMensaje(error.message, 'danger');
     }
-});
+}
 
 filtroRegion.addEventListener('change', () => {
     llenarCentros();
@@ -153,3 +145,4 @@ filtroRegion.addEventListener('change', () => {
 filtroCentro.addEventListener('change', dibujarResumen);
 
 actualizar();
+setInterval(actualizar, SEGUNDOS_ACTUALIZACION * 1000);

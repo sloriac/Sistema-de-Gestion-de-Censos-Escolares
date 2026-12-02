@@ -13,40 +13,42 @@
     <script src="js/sesion.js"></script>
 </head>
 <body>
-     <header>
+      <header>
         <div class="container">
-            <div class="col-12">
-                <div class="row">
-                    <div class="col-md-6">
-                        <h1 class="navbar-brand">MEP - Sistema de Gestion de Censos Escolares</h1>
-                    </div>
-                    <div class="col-2">
-                        <h2 class="navbar-brand">Inicio</h2>
-                    </div>
-                    <div class="col-4">
-                        <h2 class="navbar-brand">Jefatura de la DAE</h2>
-                    </div>
+            <nav class="navbar navbar-expand-lg bg-light w-100 px-3 py-2 justify-content-between" data-bs-theme="light">                
+                <div class="col-md-6">
+                    <h1>MEP - Sistema de Gestion de Censos Escolares</h1>
                 </div>
-            </div>
+                <div class="col-3">
+                    <h2 class="navbar-brand">Estado Actual</h2>
+                </div>
+                <div class="col-3">
+                    <button type="button" class="btn btn-primary">Volver</button>
+                </div>
+            </nav>
         </div>
     </header>
-
     <main>
          <div class="container py-4">
             <div class="row">
-                <div class="col-2">
-                    <nav class="navbar navbar-expand-lg bg-light w-100 px-3 py-2 justify-content-between" data-bs-theme="light">
-                        <ul class="nav flex-column list-unstyled">
-                            <li class="nav-item"><a href="">Inicio</a></li>
-                            <li class="nav-item"><a href="">Formularios</a></li>
-                            <li class="nav-item"><a href="">Periodos</a></li>
-                            <li class="nav-item"><a href="">Usuarios</a></li>
-                            <li class="nav-item"><a href="">Reportes</a></li>    
-                            <li class="nav-item mt-5"><a href="#" id="btn-cerrar-sesion">Cerrar Sesión</a></li>
-                        </ul>
-                    </nav>
-                </div>
                 <div class="col-md-10">
+                    <p class="alert d-none" role="alert" id="mensaje"></p>
+                    <p class="alert alert-info d-none" role="status" id="mensaje-datos">Todavía no hay datos de censos para mostrar.</p>
+                    <p class="text-muted">Período: <span id="nombre-periodo"></span> · Última actualización: <span id="ultima-actualizacion"></span></p>
+                    <div class="row mb-3">
+                        <div class="col-12 col-md-6">
+                            <label for="filtro-region" class="form-label">Región</label>
+                            <select id="filtro-region" class="form-select">
+                                <option value="">Todas las regiones</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label for="filtro-centro" class="form-label">Centro educativo</label>
+                            <select id="filtro-centro" class="form-select">
+                                <option value="">Todos los centros</option>
+                            </select>
+                        </div>
+                    </div>
                     <div class="row d-flex justify-content-around">
                         <div class="col-4">
                             <p class="d-flex align-items-center justify-content-center flex-column"><span id="total-centros"></span>Centros</p>
@@ -72,21 +74,6 @@
                                         </tr>
                                     </thead>
                                     <tbody id="tabla-estados">
-                                        <tr>
-                                            <td>Completado</td>
-                                            <td>620</td>
-                                            <td>73%</td>
-                                        </tr>
-                                        <tr>
-                                            <td>En Proceso</td>
-                                            <td>150</td>
-                                            <td>18%</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Pendiente</td>
-                                            <td>80</td>
-                                            <td>9%</td>
-                                        </tr>
                                     </tbody>
                                 </table>
                             </div>   
@@ -98,6 +85,7 @@
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+    <script src="js/formulario-censal.js"></script>
     <script src="js/rf-05.js"></script>
 </body>
 </html>
