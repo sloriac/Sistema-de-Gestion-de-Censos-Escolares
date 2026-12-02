@@ -1,22 +1,27 @@
-var nombreCentro = document.getElementById("nombre-centro");
-var codigoCentro = document.getElementById("codigo-centro");
-var ofertaEducativa = document.getElementById("oferta-educativa");
+// RF-10: el Director ve la información precargada de su centro (solo lectura) al iniciar un censo
+const botonVolver = document.getElementById('btn-volver');
+const botonContinuar = document.getElementById('btn-continuar');
 
-var botonVolver = document.getElementById("btn-volver");
-var botonContinuar = document.getElementById("btn-continuar");
-var mensaje = document.getElementById("mensaje");
+async function cargarCentro() {
+    // Sin datos del centro no tiene sentido continuar
+    botonContinuar.disabled = true;
+    try {
+        // El backend busca el centro por el Director que inició sesión
+        const centro = await FormularioCensal.consultar('/centros-educativos/mi-centro');
+        FormularioCensal.mostrarCentro(centro);
+        botonContinuar.disabled = false;
+    } catch (error) {
+        FormularioCensal.mostrarMensaje(error.message, 'danger');
+    }
+}
 
-// Datos de ejemplo para probar el RF-10
-nombreCentro.value = "Centro educativo de ejemplo";
-codigoCentro.value = "0000";
-ofertaEducativa.value = "Primaria";
+// "Continuar" lleva a completar el formulario del período vigente (RF-11)
+botonContinuar.addEventListener('click', () => {
+    window.location.href = 'rf-11.html';
+});
 
-// Boton para volver a la pagina anterior
-botonVolver.onclick = function () {
-    window.history.back();
-};
+botonVolver.addEventListener('click', () => {
+    window.location.href = 'inicio.html';
+});
 
-// Boton para continuar
-botonContinuar.onclick = function () {
-    mensaje.textContent = "Información revisada correctamente.";
-};
+cargarCentro();
