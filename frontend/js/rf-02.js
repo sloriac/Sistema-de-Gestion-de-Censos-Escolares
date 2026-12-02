@@ -1,3 +1,6 @@
+// RF-02: la Jefatura DAE revisa la estructura de los formularios, los aprueba o los rechaza
+// y, una vez aprobados, los habilita creando el período censal (RF-03).
+
 const vistaLista = document.getElementById('vista-lista');
 const vistaRevision = document.getElementById('vista-revision');
 const tituloPagina = document.getElementById('titulo-pagina');
@@ -16,83 +19,27 @@ const modalHabilitar = new bootstrap.Modal(document.getElementById('modal-habili
 
 const NOMBRES_TIPO = {texto: 'Texto', numero: 'Número', fecha: 'Fecha', seleccion: 'Selección'};
 
+// Estados que entrega el backend
 const ESTADOS = {
-    pendiente_aprobacion: 'Pendiente de aprobación',
+    borrador: 'Borrador',
+    pendiente: 'Pendiente de aprobación',
     aprobado: 'Aprobado',
-    rechazado: 'Rechazado',
-    habilitado: 'Habilitado'
+    rechazado: 'Rechazado'
 };
 
 const CLASE_ESTADO = {
-    pendiente_aprobacion: 'estado-pendiente',
+    pendiente: 'estado-pendiente',
     aprobado: 'estado-aprobado'
 };
 
 const MIN_CARACTERES_MOTIVO = 10;
 
-//Datos de prueba (misma estructura que obtenerEstructura() del RF-01)
-//TO-DO: reemplazar por GET al backend cuando exista el modulo de formularios
-const formularios = [
-    {
-        id: 1,
-        nombre: 'Censo Educativo 2026',
-        estado: 'pendiente_aprobacion',
-        fechaEnvio: '2026-11-10',
-        secciones: [
-            {
-                nombre: 'Información del centro',
-                campos: [
-                    {etiqueta: 'Nombre del centro', tipoDato: 'texto', obligatorio: true},
-                    {etiqueta: 'Código institucional', tipoDato: 'texto', obligatorio: true},
-                    {etiqueta: 'Director', tipoDato: 'texto', obligatorio: true}
-                ]
-            },
-            {
-                nombre: 'Matrícula',
-                campos: [
-                    {etiqueta: 'Cantidad de estudiantes', tipoDato: 'numero', obligatorio: true},
-                    {etiqueta: 'Hombres', tipoDato: 'numero', obligatorio: true},
-                    {etiqueta: 'Mujeres', tipoDato: 'numero', obligatorio: true}
-                ]
-            }
-        ]
-    },
-    {
-        id: 2,
-        nombre: 'Censo de Infraestructura 2026',
-        estado: 'pendiente_aprobacion',
-        fechaEnvio: '2026-11-11',
-        secciones: [
-            {
-                nombre: 'Aulas',
-                campos: [
-                    {etiqueta: 'Cantidad de aulas', tipoDato: 'numero', obligatorio: true},
-                    {etiqueta: 'Fecha de última remodelación', tipoDato: 'fecha', obligatorio: false}
-                ]
-            }
-        ]
-    },
-    {
-        id: 3,
-        nombre: 'Censo de Personal Docente 2026',
-        estado: 'aprobado',
-        fechaEnvio: '2026-11-05',
-        secciones: [
-            {
-                nombre: 'Docentes',
-                campos: [
-                    {etiqueta: 'Cantidad de docentes', tipoDato: 'numero', obligatorio: true}
-                ]
-            }
-        ]
-    }
-];
+// Listas que vienen del backend
+let pendientes = [];   // GET /formularios/pendientes
+let aprobados = [];    // aprobados que todavía no tienen un período censal
 
-let formularioActivoId = null;
-
-function obtenerFormularioActivo() {
-    return formularios.find((f) => f.id === formularioActivoId);
-}
+// Formulario que se está revisando o habilitando (el objeto completo del backend)
+let formularioActivo = null;
 
 //Mensajes de resultado (exito / error)
 function mostrarMensaje(texto, tipo) {
@@ -112,6 +59,28 @@ function ponerNombreEnModales(nombre) {
     });
 }
 
+//---------- Datos del backend ----------
+
+// Pide las listas actualizadas. Un formulario aprobado "por habilitar" es el que aún no tiene censo
+async function cargarListas() {
+    try {
+        const [listaPendientes, listaAprobados, censos] = await Promise.all([
+            FormularioCensal.consultar('/formularios/pendientes'),
+            FormularioCensal.consultar('/formularios?estado=aprobado'),
+            FormularioCensal.consultar('/censos')
+        ]);
+        const conCenso = new Set(censos.map((censo) => censo.formularioId));
+
+        pendientes = listaPendientes;
+        aprobados = listaAprobados.filter((f) => !conCenso.has(f._id));
+    } catch (error) {
+        pendientes = [];
+        aprobados = [];
+        mostrarMensaje(error.message, 'danger');
+    }
+    dibujarLista();
+}
+
 //---------- Vista 1: Lista ----------
 function crearItemLista(formulario, textoAccion, claseAccion) {
     const copia = document.getElementById('plantilla-item-lista').content.cloneNode(true);
@@ -119,12 +88,12 @@ function crearItemLista(formulario, textoAccion, claseAccion) {
 
     copia.querySelector('.nombre-item').textContent = formulario.nombre;
     copia.querySelector('.detalle-item').textContent =
-        `Enviado: ${formulario.fechaEnvio} · ${formulario.secciones.length} secciones · ${totalCampos} campos`;
+        `${formulario.secciones.length} secciones · ${totalCampos} campos` + (formulario.esPlantilla ? ' · Plantilla' : '');
 
     const boton = copia.querySelector('.accion-item');
     boton.textContent = textoAccion;
     boton.classList.add(claseAccion);
-    boton.dataset.formularioId = formulario.id;
+    boton.dataset.formularioId = formulario._id;
     return copia;
 }
 
@@ -134,9 +103,6 @@ function dibujarLista() {
     listaPendientes.replaceChildren();
     listaAprobados.replaceChildren();
 
-    const pendientes = formularios.filter((f) => f.estado === 'pendiente_aprobacion');
-    const aprobados = formularios.filter((f) => f.estado === 'aprobado');
-
     pendientes.forEach((f) => listaPendientes.appendChild(crearItemLista(f, 'Revisar', 'btn-revisar')));
     aprobados.forEach((f) => listaAprobados.appendChild(crearItemLista(f, 'Habilitar', 'btn-habilitar')));
 
@@ -145,7 +111,7 @@ function dibujarLista() {
 }
 
 function mostrarLista() {
-    formularioActivoId = null;
+    formularioActivo = null;
     vistaRevision.hidden = true;
     vistaLista.hidden = false;
     tituloPagina.textContent = 'Formularios Censales por Revisar';
@@ -167,7 +133,7 @@ function dibujarSeccion(seccion, indice) {
     const lista = copia.querySelector('.lista-campos');
     seccion.campos.forEach((campo) => {
         const copiaCampo = document.getElementById('plantilla-campo').content.cloneNode(true);
-        copiaCampo.querySelector('.nombre-campo').textContent = campo.etiqueta;
+        copiaCampo.querySelector('.nombre-campo').textContent = campo.nombreCampo;
         copiaCampo.querySelector('.tipo-campo').textContent = NOMBRES_TIPO[campo.tipoDato];
         copiaCampo.querySelector('.obligatorio-campo').textContent = campo.obligatorio ? 'Obligatorio' : 'Opcional';
         lista.appendChild(copiaCampo);
@@ -177,7 +143,7 @@ function dibujarSeccion(seccion, indice) {
 }
 
 function mostrarRevision(formulario) {
-    formularioActivoId = formulario.id;
+    formularioActivo = formulario;
     ocultarMensaje();
 
     document.getElementById('nombre-revision').textContent = formulario.nombre;
@@ -215,18 +181,17 @@ function resaltarExito(campo) {
 //---------- Escuchadores ----------
 
 //Botones "Revisar" y "Habilitar" de la lista
-document.getElementById('vista-lista').addEventListener('click', (evento) => {
+vistaLista.addEventListener('click', (evento) => {
     const botonRevisar = evento.target.closest('.btn-revisar');
     const botonHabilitar = evento.target.closest('.btn-habilitar');
 
     if (botonRevisar) {
-        const formulario = formularios.find((f) => f.id === Number(botonRevisar.dataset.formularioId));
-        mostrarRevision(formulario);
+        mostrarRevision(pendientes.find((f) => f._id === botonRevisar.dataset.formularioId));
     }
 
     if (botonHabilitar) {
-        formularioActivoId = Number(botonHabilitar.dataset.formularioId);
-        ponerNombreEnModales(obtenerFormularioActivo().nombre);
+        formularioActivo = aprobados.find((f) => f._id === botonHabilitar.dataset.formularioId);
+        ponerNombreEnModales(formularioActivo.nombre);
         modalHabilitar.show();
     }
 });
@@ -236,29 +201,40 @@ botonVolver.addEventListener('click', () => {
         ocultarMensaje();
         mostrarLista();
     } else {
-        history.back();
+        window.location.href = 'inicio.html';
     }
 });
 
 //Aprobar
 botonAprobar.addEventListener('click', () => {
-    ponerNombreEnModales(obtenerFormularioActivo().nombre);
+    ponerNombreEnModales(formularioActivo.nombre);
     modalAprobar.show();
 });
 
-botonConfirmarAprobar.addEventListener('click', () => {
-    const formulario = obtenerFormularioActivo();
-    formulario.estado = 'aprobado';
-    //TO-DO: PATCH al backend con obtenerCambioEstado(formulario)
+botonConfirmarAprobar.addEventListener('click', async () => {
+    const formulario = formularioActivo;
+    botonConfirmarAprobar.disabled = true;
 
-    modalAprobar.hide();
-    mostrarLista();
-    mostrarMensaje(`El formulario "${formulario.nombre}" fue aprobado. Ya puede habilitarlo para los centros educativos.`, 'success');
+    try {
+        await FormularioCensal.consultar(`/formularios/${formulario._id}/aprobar`, {method: 'PATCH'});
+        modalAprobar.hide();
+        await cargarListas();
+        mostrarLista();
+        mostrarMensaje(`El formulario "${formulario.nombre}" fue aprobado. Ya puede habilitarlo para los centros educativos.`, 'success');
+    } catch (error) {
+        // Por ejemplo, otra persona ya lo había aprobado o rechazado: se recarga para ver el estado real
+        modalAprobar.hide();
+        await cargarListas();
+        mostrarLista();
+        mostrarMensaje(error.message, 'danger');
+    } finally {
+        botonConfirmarAprobar.disabled = false;
+    }
 });
 
 //Rechazar
 botonRechazar.addEventListener('click', () => {
-    ponerNombreEnModales(obtenerFormularioActivo().nombre);
+    ponerNombreEnModales(formularioActivo.nombre);
 
     //Limpia el campo y los errores
     inputMotivoRechazo.value = '';
@@ -269,7 +245,7 @@ botonRechazar.addEventListener('click', () => {
     modalRechazar.show();
 });
 
-botonConfirmarRechazar.addEventListener('click', () => {
+botonConfirmarRechazar.addEventListener('click', async () => {
     const motivo = inputMotivoRechazo.value.trim();
     const errorMotivo = validarMotivoRechazo(motivo);
 
@@ -279,40 +255,30 @@ botonConfirmarRechazar.addEventListener('click', () => {
     }
     resaltarExito(inputMotivoRechazo);
 
-    const formulario = obtenerFormularioActivo();
-    formulario.estado = 'rechazado';
-    formulario.motivoRechazo = motivo;
-    //TO-DO: PATCH al backend con obtenerCambioEstado(formulario)
+    const formulario = formularioActivo;
+    botonConfirmarRechazar.disabled = true;
 
-    modalRechazar.hide();
-    mostrarLista();
-    mostrarMensaje(`El formulario "${formulario.nombre}" fue rechazado y devuelto al Técnico de la DAE.`, 'warning');
-});
-
-//Habilitar
-botonConfirmarHabilitar.addEventListener('click', () => {
-    const formulario = obtenerFormularioActivo();
-
-    //Solo se puede habilitar un formulario aprobado por la Jefatura
-    if (formulario.estado !== 'aprobado') {
-        modalHabilitar.hide();
-        mostrarMensaje('Solo se pueden habilitar formularios aprobados.', 'danger');
-        return;
+    try {
+        // El backend espera el motivo en el campo "motivoRechazo"
+        await FormularioCensal.consultar(`/formularios/${formulario._id}/rechazar`, {
+            method: 'PATCH',
+            body: JSON.stringify({motivoRechazo: motivo})
+        });
+        modalRechazar.hide();
+        await cargarListas();
+        mostrarLista();
+        mostrarMensaje(`El formulario "${formulario.nombre}" fue rechazado. Puede corregirlo en "Formularios" y volver a enviarlo.`, 'warning');
+    } catch (error) {
+        // El modal sigue abierto para no perder el motivo escrito
+        resaltarError(inputMotivoRechazo, error.message);
+    } finally {
+        botonConfirmarRechazar.disabled = false;
     }
-
-    formulario.estado = 'habilitado';
-    //TO-DO: PATCH al backend con obtenerCambioEstado(formulario)
-
-    modalHabilitar.hide();
-    mostrarLista();
-    mostrarMensaje(`El formulario "${formulario.nombre}" fue habilitado para los centros educativos.`, 'success');
 });
 
-//Datos que se enviaran al backend al cambiar el estado
-function obtenerCambioEstado(formulario) {
-    const cambio = {estado: formulario.estado};
-    if (formulario.estado === 'rechazado') {cambio.motivoRechazo = formulario.motivoRechazo;}
-    return cambio;
-}
+//Habilitar: el censo se abre al definir su período, así que se continúa en RF-03
+botonConfirmarHabilitar.addEventListener('click', () => {
+    window.location.href = `rf-03.html?formulario=${encodeURIComponent(formularioActivo._id)}`;
+});
 
-mostrarLista();
+cargarListas();
