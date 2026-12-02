@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -11,6 +12,7 @@
 
     <link rel="stylesheet" href="css/estilos-generales.css">
     <link rel="stylesheet" href="css/rf-13.css">
+
     <script src="js/sesion.js"></script>
 </head>
 
@@ -52,8 +54,7 @@
             observaciones registradas.
         </p>
 
-        <div id="notificacion" class="alert alert-warning d-none" role="alert">
-        </div>
+        <div id="notificacion" class="alert d-none" role="alert"></div>
 
         <div class="card mb-4">
 
@@ -75,16 +76,10 @@
                             </tr>
                         </thead>
 
-                        <tbody id="lista-censos">
-                        </tbody>
+                        <tbody id="lista-censos"></tbody>
 
                     </table>
                 </div>
-
-                <p class="texto-ayuda mb-0">
-                    Los registros mostrados son datos de ejemplo para
-                    demostrar el funcionamiento del frontend.
-                </p>
 
             </div>
         </div>
@@ -105,18 +100,34 @@
                 </p>
 
                 <div id="detalle-observaciones" class="alert alert-warning d-none">
+
                     <h4>Observaciones del Técnico de la DAE</h4>
 
-                    <p id="motivo-observaciones" class="mb-0"></p>
+                    <ul id="lista-observaciones" class="list-group mb-3"></ul>
+
+                    <h4>Inconsistencias registradas</h4>
+
+                    <ul id="lista-inconsistencias" class="list-group"></ul>
+
                 </div>
 
                 <p id="mensaje-detalle" class="texto-ayuda"></p>
 
-                <button type="button"
-                        class="btn btn-secondary"
-                        id="btn-cerrar-detalle">
-                    Cerrar detalle
-                </button>
+                <div class="d-flex flex-wrap gap-2">
+
+                    <button type="button"
+                            class="btn btn-primary d-none"
+                            id="btn-corregir">
+                        Corregir censo
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-secondary"
+                            id="btn-cerrar-detalle">
+                        Cerrar detalle
+                    </button>
+
+                </div>
 
             </div>
         </div>
