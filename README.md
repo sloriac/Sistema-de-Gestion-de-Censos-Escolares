@@ -88,6 +88,14 @@ JWT_SECRET="<una clave larga y secreta>"
 
 > Las credenciales reales de la base de datos se comparten entre el equipo por un canal privado. **Nunca** se escriben en el repositorio ni en este archivo.
 
+**Cómo generar `JWT_SECRET`.** No se obtiene de ningún servicio: es una cadena aleatoria que el backend usa para firmar los tokens de sesión. Se genera con Node.js (el mismo que ya se instaló) ejecutando este comando en cualquier terminal:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+```
+
+Copie la cadena de 128 caracteres que imprime y péguela como valor de `JWT_SECRET` en `backend/.env`. Cambiar el valor solo invalida las sesiones abiertas (hay que iniciar sesión de nuevo); no afecta las contraseñas guardadas en la base de datos.
+
 Inicie el servidor:
 
 ```bash
