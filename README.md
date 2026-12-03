@@ -272,7 +272,7 @@ Los documentos de análisis y diseño están en la carpeta [`docs/`](docs/):
 | Diagrama de casos de uso | [`docs/diagramas/`](docs/diagramas/) |
 | Mapas de sitio por rol | [`docs/mapas-de-sitio/`](docs/mapas-de-sitio/) |
 | Prototipos | [`docs/prototipos/`](docs/prototipos/) |
-<!-- AGREGAR AQUÍ UNA FILA PARA EL PLAN DE PRUEBAS cuando su archivo esté en docs/ (la consigna de entrega lo exige) -->
+| Plan de pruebas | [`docs/plan-de-pruebas.pdf`](docs/plan-de-pruebas.pdf) |
 
 ## 9. Equipo
 
