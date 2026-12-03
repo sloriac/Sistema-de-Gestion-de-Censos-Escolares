@@ -9,6 +9,10 @@ const inputContrasena = document.getElementById('contrasena');
 const inputZona = document.getElementById('zona');
 const grupoZona = document.getElementById('grupo-zona');
 const botonVolver = document.getElementById('btn-volver');
+const inputCentro = document.getElementById('centro');
+const grupoCentro = document.getElementById('grupo-centro');
+const inputCentros = document.getElementById('centros');
+const grupoCentros = document.getElementById('grupo-centros');
 
 const REGEX_NOMBRE = /^[A-Za-zÁÉÍÓÚÜáéíóúüÑñ]+( [A-Za-zÁÉÍÓÚÜáéíóúüÑñ]+)*$/;
 const REGEX_CORREO = /^[a-z0-9._-]+@mep\.go\.cr$/i;
@@ -17,6 +21,8 @@ const ESTADOS_PERMITIDOS = ['false', 'true'];
 
 //Guardar los colaboradores registrados, para la validacion del correo
 let colaboradores = [];
+//Centros educativos precargados, para elegir el del Director o los del Tecnico
+let centros = [];
 
 function validarNombre(nombre) {
     if (nombre === '') {return 'Escriba el nombre del colaborador a registrar. Ej: Sebastian Bocan';}
@@ -58,6 +64,16 @@ function validarZona(rol, zona) {
     }
 }
 
+function validarCentro(rol, centro) {
+    if (rol === 'Director' && centro === '') {return 'Seleccione el centro educativo del Director';}
+    return '';
+}
+
+function validarCentros(rol, centrosElegidos) {
+    if (rol === 'Tecnico DAE' && centrosElegidos.length === 0) {return 'Seleccione al menos un centro educativo';}
+    return '';
+}
+
 function resaltarError(campo, mensaje) {
     campo.classList.remove('is-valid');
     campo.classList.add('is-invalid');
@@ -71,12 +87,14 @@ function resaltarExito(campo) {
 }
 
 function limpiarFormulario() {
-    [inputNombre, inputCorreo, inputRol, inputEstado, inputContrasena, inputZona].forEach(campo => {
+    [inputNombre, inputCorreo, inputRol, inputEstado, inputContrasena, inputZona, inputCentro, inputCentros].forEach(campo => {
         campo.classList.remove('is-valid', 'is-invalid');
         const error = document.getElementById('error-' + campo.id);
         if (error) {error.textContent = '';}
     });
     grupoZona.classList.add('d-none');
+    grupoCentro.classList.add('d-none');
+    grupoCentros.classList.add('d-none');
 }
 
 function dibujarTabla() {
@@ -154,12 +172,38 @@ tablaColaboradores.addEventListener('click', async (evento) => {
     }
 });
 
-//Mostrar el campo para agregar zona si se selecciona como rol supervisor
-inputRol.addEventListener('change', () => {
-    const esSupervisor = inputRol.value === 'Supervisor';
-    grupoZona.classList.toggle('d-none', !esSupervisor);
-    inputZona.value = esSupervisor ? inputZona.value : '';
-})
+//Mostrar zona y centros segun el rol: Supervisor (zona), Director (zona y un centro), Tecnico (zona y varios centros)
+function actualizarCamposPorRol() {
+    const rol = inputRol.value;
+    const hayRolConZona = ['Supervisor', 'Director', 'Tecnico DAE'].includes(rol);
+    grupoZona.classList.toggle('d-none', !hayRolConZona);
+    grupoCentro.classList.toggle('d-none', rol !== 'Director');
+    grupoCentros.classList.toggle('d-none', rol !== 'Tecnico DAE');
+    if (!hayRolConZona) {inputZona.value = '';}
+    dibujarCentros();
+}
+
+//Llenar los selectores con los centros de la zona elegida que aun no tienen responsable
+function dibujarCentros() {
+    inputCentro.replaceChildren(new Option('Seleccione un centro', ''));
+    inputCentros.replaceChildren();
+    if (inputZona.value === '') {return;}
+    const delaZona = centros.filter(c => c.zonaId && c.zonaId._id === inputZona.value);
+    delaZona.filter(c => !c.directorId).forEach(c => inputCentro.appendChild(new Option(`${c.nombre} (${c.codigo})`, c._id)));
+    delaZona.filter(c => !c.tecnicoId).forEach(c => inputCentros.appendChild(new Option(`${c.nombre} (${c.codigo})`, c._id)));
+}
+
+async function cargarCentros() {
+    try {
+        centros = await FormularioCensal.consultar('/centros-educativos');
+        dibujarCentros();
+    } catch(error) {
+        FormularioCensal.mostrarMensaje(error.message, 'danger');
+    }
+}
+
+inputRol.addEventListener('change', actualizarCamposPorRol);
+inputZona.addEventListener('change', dibujarCentros);
 
 const btnRegistrar = document.querySelector('#btn-registrar');
 
@@ -176,6 +220,8 @@ formulario.addEventListener('submit', async (evento) => {
     const estado = inputEstado.value.trim();
     const contrasena = inputContrasena.value;
     const zona = inputZona.value.trim();
+    const centro = inputCentro.value;
+    const centrosElegidos = Array.from(inputCentros.selectedOptions).map(opcion => opcion.value);
     
     // 2. Llamar validadores
     const errorNombre = validarNombre(nombre);
@@ -184,6 +230,8 @@ formulario.addEventListener('submit', async (evento) => {
     const errorEstado = validarEstado(estado);
     const errorContrasena = validarContrasena(contrasena);
     const errorZona = validarZona(rol, zona);
+    const errorCentro = validarCentro(rol, centro);
+    const errorCentros = validarCentros(rol, centrosElegidos);
 
     // 3. Resaltar cada campo según corresponda
     if (errorNombre) { resaltarError(inputNombre, errorNombre); } else { resaltarExito(inputNombre); }
@@ -195,8 +243,15 @@ formulario.addEventListener('submit', async (evento) => {
         if (errorZona) { resaltarError(inputZona, errorZona); } else { resaltarExito(inputZona); }
     }
 
+    if (rol === 'Director') {
+        if (errorCentro) { resaltarError(inputCentro, errorCentro); } else { resaltarExito(inputCentro); }
+    }
+    if (rol === 'Tecnico DAE') {
+        if (errorCentros) { resaltarError(inputCentros, errorCentros); } else { resaltarExito(inputCentros); }
+    }
+
     // Si hay algún error, detenemos el proceso
-    if (errorNombre || errorCorreo || errorRol || errorEstado || errorContrasena || errorZona) {return;}
+    if (errorNombre || errorCorreo || errorRol || errorEstado || errorContrasena || errorZona || errorCentro || errorCentros) {return;}
 
     //Armar lo que se va al backend
     const nuevoColaborador = {
@@ -205,7 +260,9 @@ formulario.addEventListener('submit', async (evento) => {
         contrasena,
         rol,
         estado : estado === 'true',
-        ...(rol === 'Supervisor' && {zonaId: zona})
+        ...(rol === 'Supervisor' && {zonaId: zona}),
+        ...(rol === 'Director' && {centroId: centro}),
+        ...(rol === 'Tecnico DAE' && {centrosIds: centrosElegidos})
     };
 
     btnRegistrar.disabled = true;
@@ -217,6 +274,8 @@ formulario.addEventListener('submit', async (evento) => {
         formulario.reset();
         limpiarFormulario();
         await cargarColaboradores();
+        //Recargar centros para ocultar los que acaban de quedar asignados
+        await cargarCentros();
     } catch(error) {
         const esErrorCorreo = error.message.toLowerCase().includes('correo');
         if (esErrorCorreo) {resaltarError(inputCorreo, error.message)}
@@ -231,4 +290,5 @@ botonVolver.addEventListener('click', () => {
 });
 
 cargarZonas();
+cargarCentros();
 cargarColaboradores();
