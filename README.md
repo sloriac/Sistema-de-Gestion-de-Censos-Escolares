@@ -72,7 +72,13 @@ cd backend
 npm install
 ```
 
-Cree el archivo `backend/.env` (no se sube al repositorio, está en `.gitignore`) con estas tres variables:
+Cree el archivo `backend/.env` (no se sube al repositorio, está en `.gitignore`). Para hacerlo, copie el archivo de ejemplo `.env.example` desde la carpeta `backend/`:
+
+```bash
+cp .env.example .env
+```
+
+Luego abra `backend/.env` y reemplace los valores de ejemplo. Debe quedar con estas tres variables:
 
 ```env
 MONGODB_URI="<cadena de conexión de MongoDB, incluye el nombre de la base de datos>"
