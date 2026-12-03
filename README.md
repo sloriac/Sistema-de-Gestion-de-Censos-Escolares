@@ -61,7 +61,7 @@ Herramientas de desarrollo (también las instala `npm install`): TypeScript, `ts
 ### 4.1 Clonar el repositorio
 
 ```bash
-git clone https://github.com/<usuario>/Sistema-de-Gestion-de-Censos-Escolares.git
+git clone https://github.com/sloriac/Sistema-de-Gestion-de-Censos-Escolares.git
 cd Sistema-de-Gestion-de-Censos-Escolares
 ```
 
