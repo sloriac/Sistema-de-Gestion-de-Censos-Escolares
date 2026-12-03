@@ -83,3 +83,39 @@ body {
     --bs-btn-disabled-bg: var(--color-primario);
     --bs-btn-disabled-border-color: var(--color-primario);
 }
+
+.pie-pagina p {
+    color: var(--texto-secundario);
+    font-size: 0.8125rem;
+}
+
+@media (prefers-contrast: more) {
+    :root {
+        --color-texto: #000000;
+        --texto-secundario: #000000;
+        --color-fondo: #FFFFFF;
+        --superficie: #FFFFFF;
+        --color-primario: #0B3A75;
+        --color-error: #8B0000;
+        --color-exito: #1B5E20;
+        --color-advertencia: #7A3E00;
+    }
+
+    .form-control, .btn {
+        border: 2px solid var(--color-texto);
+    }
+    
+    a {
+        text-decoration: underline;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition: none !important;
+        animation: none !important;
+        scroll-behavior: auto !important;
+    }
+}
