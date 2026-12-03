@@ -12,10 +12,17 @@ const datos = [
     { zona: { nombre: 'Guápiles', region: 'Limón' }, centros: [
         { codigo: 'CTP-001', nombre: 'CTP Guápiles', tipo: TipoCentro.publico, ofertaEducativa: ['Académica', 'Técnica'] },
         { codigo: 'ESC-002', nombre: 'Escuela Central de Guápiles', tipo: TipoCentro.publico, ofertaEducativa: ['Primaria'] },
+        { codigo: 'ESC-005', nombre: 'Escuela Rafael Iglesias', tipo: TipoCentro.publico, ofertaEducativa: ['Primaria'] },
     ] },
     { zona: { nombre: 'Heredia Centro', region: 'Heredia' }, centros: [
         { codigo: 'LIC-003', nombre: 'Liceo de Heredia', tipo: TipoCentro.publico, ofertaEducativa: ['Académica'] },
         { codigo: 'COL-004', nombre: 'Colegio Los Robles', tipo: TipoCentro.privado, ofertaEducativa: ['Primaria', 'Académica'] },
+        { codigo: 'ESC-006', nombre: 'Escuela Fernando Terán', tipo: TipoCentro.publico, ofertaEducativa: ['Primaria'] },
+    ] },
+    { zona: { nombre: 'Cartago Centro', region: 'Cartago' }, centros: [
+        { codigo: 'LIC-007', nombre: 'Liceo de Cartago', tipo: TipoCentro.publico, ofertaEducativa: ['Académica'] },
+        { codigo: 'CTP-008', nombre: 'CTP de Cartago', tipo: TipoCentro.publico, ofertaEducativa: ['Académica', 'Técnica'] },
+        { codigo: 'COL-009', nombre: 'Colegio San Luis Gonzaga', tipo: TipoCentro.privado, ofertaEducativa: ['Primaria', 'Académica'] },
     ] },
 ];
 

@@ -120,7 +120,7 @@ npx ts-node src/seed-jefatura-dae.ts
 npx ts-node src/seed-centros-educativos.ts
 ```
 
-Carga cuatro centros de ejemplo en las zonas *Guápiles* (Limón) y *Heredia Centro* (Heredia).
+Carga nueve centros de ejemplo en tres zonas: *Guápiles* (Limón), *Heredia Centro* (Heredia) y *Cartago Centro* (Cartago).
 
 **Paso 3. Registrar el resto de los usuarios** desde la pantalla *Usuarios* de la Jefatura (ver sección 5.1): un Técnico DAE, un Director y un Supervisor.
 
